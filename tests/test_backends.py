@@ -53,9 +53,13 @@ class BackendArchitectureTests(unittest.TestCase):
         # Verify authorized macro registry loads pages & rejects unknown IDs
         pages = backend.macros.get_protocol_pages()
         self.assertGreaterEqual(len(pages), 1)
-        ok, msg = backend.macros.execute("unauthorized_arbitrary_cmd")
-        self.assertFalse(ok)
-        self.assertEqual(msg, "UNKNOWN")
+        res = backend.macros.execute("unauthorized_arbitrary_cmd")
+        self.assertFalse(res.ok)
+        self.assertEqual(res.message, "UNKNOWN")
+        # Verify hotkey macro translates to hardware HID chord
+        shot = backend.macros.execute("screenshot")
+        self.assertTrue(shot.ok)
+        self.assertEqual(shot.hid_chord, (0x0A, 0x16))  # Win+Shift+S
 
         # Verify real telemetry poll returns valid ranges & honest N/A
         metrics = backend.telemetry.poll()

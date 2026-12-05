@@ -432,6 +432,13 @@ bool CompanionLink::processLine(const char* line,
         return true;
     }
 
+    if (std::strcmp(type, "hid_key") == 0) {
+        state.companion.pendingHidKey.modifiers = static_cast<uint8_t>(doc["mod"] | 0);
+        state.companion.pendingHidKey.key = static_cast<uint8_t>(doc["key"] | 0);
+        state.companion.pendingHidKey.pending = (state.companion.pendingHidKey.key != 0);
+        return false;
+    }
+
     if (std::strcmp(type, "sys") == 0) {
         SystemTelemetry& sys = state.companion.sys;
         sys.valid = true;

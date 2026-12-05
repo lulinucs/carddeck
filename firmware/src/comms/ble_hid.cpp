@@ -390,7 +390,7 @@ bool BleHidTransport::sendKeyCombo(uint8_t modifiers, uint8_t key) {
 
     gInputKeyboard->setValue(pressReport, sizeof(pressReport));
     gInputKeyboard->notify();
-    delay(kHidTapHoldMs);
+    delay(30);
     gInputKeyboard->setValue(releaseReport, sizeof(releaseReport));
     gInputKeyboard->notify();
     return true;

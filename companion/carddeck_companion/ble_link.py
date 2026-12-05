@@ -187,7 +187,14 @@ class CardDeckBleLink:
                 disconnected.set()
 
             try:
-                async with BleakClient(target, disconnected_callback=_on_disc, timeout=8.0) as client:
+                client_kwargs: Dict[str, Any] = {
+                    "disconnected_callback": _on_disc,
+                    "timeout": 8.0,
+                }
+                if sys.platform == "win32":
+                    # Bypass stale Windows GATT service cache so newly added Companion NUS UUID is discovered
+                    client_kwargs["winrt"] = {"use_cached_services": False}
+                async with BleakClient(target, **client_kwargs) as client:
                     # Verify Companion GATT service is present
                     has_rx = False
                     has_tx = False

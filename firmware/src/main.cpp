@@ -535,9 +535,21 @@ void loop() {
     gBoard.update();
     gBleHid.update(nowMs);
 
-    // 1. Poll bidirectional companion serial protocol (non-blocking)
+    // 1. Poll bidirectional companion protocol (USB CDC + BLE GATT)
     if (gCompanion.update(gState, nowMs)) {
         gState.dirty = true;
+    }
+
+    // Execute authorized HID keyboard chord requested by companion macro
+    if (gState.companion.pendingHidKey.pending) {
+        const uint8_t mod = gState.companion.pendingHidKey.modifiers;
+        const uint8_t key = gState.companion.pendingHidKey.key;
+        gState.companion.pendingHidKey.pending = false;
+        if (gState.activeTransport == TransportType::BleHid) {
+            gBleHid.sendKeyCombo(mod, key);
+        } else {
+            gUsbHid.sendKeyCombo(mod, key);
+        }
     }
 
     // 2. Poll physical matrix keyboard

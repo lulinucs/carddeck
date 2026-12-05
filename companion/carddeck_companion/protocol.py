@@ -113,6 +113,74 @@ def build_macro_ack(macro_id: str, ok: bool, msg: str) -> bytes:
     )
 
 
+def build_hid_key(modifiers: int, key: int) -> bytes:
+    return encode_message("hid_key", mod=int(modifiers) & 0xFF, key=int(key) & 0xFF)
+
+
+# Standard USB HID Usage Table 1.12 (Keyboard/Keypad Page 0x07)
+_HID_MODIFIERS = {
+    "ctrl": 0x01,
+    "lctrl": 0x01,
+    "shift": 0x02,
+    "lshift": 0x02,
+    "alt": 0x04,
+    "lalt": 0x04,
+    "win": 0x08,
+    "lwin": 0x08,
+    "super": 0x08,
+    "gui": 0x08,
+    "rctrl": 0x10,
+    "rshift": 0x20,
+    "ralt": 0x40,
+    "rwin": 0x80,
+}
+
+_HID_KEYS = {
+    "enter": 0x28,
+    "return": 0x28,
+    "esc": 0x29,
+    "escape": 0x29,
+    "backspace": 0x2A,
+    "tab": 0x2B,
+    "space": 0x2C,
+    "printscreen": 0x46,
+    "insert": 0x49,
+    "home": 0x4A,
+    "pgup": 0x4B,
+    "delete": 0x4C,
+    "del": 0x4C,
+    "end": 0x4D,
+    "pgdn": 0x4E,
+    "right": 0x4F,
+    "left": 0x50,
+    "down": 0x51,
+    "up": 0x52,
+}
+for _idx, _ch in enumerate("abcdefghijklmnopqrstuvwxyz"):
+    _HID_KEYS[_ch] = 0x04 + _idx
+for _idx, _ch in enumerate("1234567890"):
+    _HID_KEYS[_ch] = 0x1E + _idx
+for _i in range(1, 13):
+    _HID_KEYS[f"f{_i}"] = 0x39 + _i
+
+
+def keys_to_hid_chord(keys: list[str]) -> Optional[tuple[int, int]]:
+    """Translate human key names (e.g. ['win', 'shift', 's']) to (hid_mod_mask, hid_keycode)."""
+    mod_mask = 0
+    key_code = 0
+    for raw in keys:
+        tok = str(raw).strip().lower()
+        if tok in _HID_MODIFIERS:
+            mod_mask |= _HID_MODIFIERS[tok]
+        elif tok in _HID_KEYS:
+            key_code = _HID_KEYS[tok]
+        else:
+            return None
+    if key_code == 0:
+        return None
+    return (mod_mask, key_code)
+
+
 def build_sys_message(metrics: Dict[str, Any]) -> bytes:
     top_list = []
     for proc in metrics.get("top", [])[:4]:

@@ -213,6 +213,13 @@ class MediaBackend(ABC):
         """Return {'st': 'PLAY'|'PAUSE'|'STOP'|'NONE', 'title': ..., 'artist': ..., 'app': ...}."""
 
 
+@dataclass(frozen=True)
+class MacroResult:
+    ok: bool
+    message: str
+    hid_chord: Optional[Tuple[int, int]] = None  # Optional (modifiers, hid_keycode) for hardware HID execution
+
+
 class MacroBackend(ABC):
     """Authorized local macro execution contract."""
 
@@ -222,8 +229,8 @@ class MacroBackend(ABC):
     def get_protocol_pages(self) -> List[Dict[str, Any]]:
         return []
 
-    def execute(self, macro_id: str) -> Tuple[bool, str]:
-        return (False, "UNAVAILABLE")
+    def execute(self, macro_id: str) -> MacroResult:
+        return MacroResult(False, "UNAVAILABLE")
 
 
 class TelemetryBackend(ABC):

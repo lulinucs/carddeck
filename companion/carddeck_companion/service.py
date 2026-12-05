@@ -12,6 +12,7 @@ from .backends import create_backend
 from .backends.base import EMPTY_MEDIA, PlatformBackend
 from .ble_link import CardDeckBleLink
 from .protocol import (
+    build_hid_key,
     build_macro_ack,
     build_macros_message,
     build_state_message,
@@ -184,9 +185,18 @@ class CompanionService:
         if msg_type == "macro_run":
             macro_id = msg.get("id")
             if isinstance(macro_id, str) and macro_id.strip():
-                ok, status_msg = self._backend.macros.execute(macro_id.strip())
-                logger.info("Macro '%s' -> ok=%s (%s)", macro_id, ok, status_msg)
-                link.send_raw(build_macro_ack(macro_id, ok, status_msg))
+                result = self._backend.macros.execute(macro_id.strip())
+                logger.info(
+                    "Macro '%s' -> ok=%s (%s)%s",
+                    macro_id,
+                    result.ok,
+                    result.message,
+                    f" hid=({result.hid_chord[0]:#x},{result.hid_chord[1]:#x})" if result.hid_chord else "",
+                )
+                if result.ok and result.hid_chord is not None:
+                    link.send_raw(build_hid_key(result.hid_chord[0], result.hid_chord[1]))
+                    time.sleep(0.015)
+                link.send_raw(build_macro_ack(macro_id, result.ok, result.message))
             return
 
         logger.debug("Ignoring unsupported command type: %s", msg_type)

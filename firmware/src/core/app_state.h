@@ -149,6 +149,12 @@ struct SystemTelemetry {
     uint8_t subpage = 0;  // 0 = OVERVIEW gauges, 1 = TOP PROCS + HW
 };
 
+struct PendingHidChord {
+    bool pending = false;
+    uint8_t modifiers = 0;
+    uint8_t key = 0;
+};
+
 struct CompanionState {
     bool connected = false;
     uint32_t lastRxMs = 0;
@@ -156,6 +162,7 @@ struct CompanionState {
     MixerState mixer;
     MacrosDeckState macros;
     SystemTelemetry sys;
+    PendingHidChord pendingHidKey;
 };
 
 struct DeviceStatus {

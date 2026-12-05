@@ -81,7 +81,7 @@ bool UsbHidTransport::sendKeyCombo(uint8_t modifiers, uint8_t key) {
     report.modifiers = modifiers;
     report.keys[0] = key;
     gKeyboard.sendReport(&report);
-    delay(kHidTapHoldMs);
+    delay(30);
     gKeyboard.releaseAll();
     return true;
 #else
