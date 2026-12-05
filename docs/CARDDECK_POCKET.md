@@ -57,7 +57,7 @@ O **CardDeck Pocket** expande o CardDeck para smartphones Android como aplicativ
 
 ## 5. Medições e Validação Real
 
-### Motorola Edge 60 Fusion (`ZF5258M27T`, Android 17 / API 37, `1220×2712`, WebView `158.0`)
+### Motorola Edge 60 Fusion (Android 17 / API 37, `1220×2712`, WebView `158.0`)
 - **APK:** `CardDeckPocket.apk` = **`32,5 KB`** (assinado v1+v2+v3, instalado em `1,18 s`).
 - **Bundle Web `/pocket`:** **`88,5 KB`** totais (HTML + CSS + JS, zero dependências externas).
 - **Memória do app Android:** **`83,4 MB` PSS** (`85.370 kB`, Chromium 158 64-bit).

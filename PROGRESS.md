@@ -6,8 +6,9 @@
 - **CardDeck Pocket & Multi-Dispositivo (`v0.8.0`, validado ao vivo no Motorola Edge 60 Fusion — Android 17 / API 37):**
   - Registro multi-dispositivo individual (`devices.py`, `config/devices.local.json`, `companion/devices.ps1`) com PIN de 6 dígitos / provisionamento USB ADB, preferências independentes por dispositivo, permissão explícita `remote_input` e revogação instantânea — 100% retrocompatível com o Genesis GT-1440 (`studio-legacy`).
   - **Pocket Remote (`Smartphone → PC`):** canal TCP LAN-only `:47324`, Win32 `SendInput` (`backends/windows/remote_input.py`) para touchpad relativo, cliques, arraste, scroll, texto Unicode PT-BR e teclas especiais, arbitragem anti-loop com o Mouse Bridge (`0x4344504B` + bloqueio `BUSY`), e `release_all()` automático em desconexão/pausa/revogação.
-  - **APK convencional `CardDeckPocket.apk` (`32,5 KB`, `minSdk=21`, `targetSdk=34`, Java puro, reutilizando `ServerDiscovery.java`):** instalado e conectado via Wi-Fi (`192.168.0.53`) no **Motorola Edge 60 Fusion (Android 17 / API 37)** consumindo **`83,4 MB` PSS**, sem alterar launcher (`com.motorola.launcher3` preservado) nem configurações globais; bundle web `/pocket` de **`88,5 KB`**; Companion em **`0,52%` CPU** e **`75,3 MB` RAM**; **24/24 testes unitários e de integração passando**.
-  - **Samsung Galaxy M20:** APK compatível (`minSdk=21`) e fluxo de provisionamento prontos; **validação física pendente** até recarga do aparelho.
+  - **APK convencional `CardDeckPocket.apk` (`32,5 KB`, `minSdk=21`, `targetSdk=34`, Java puro, reutilizando `ServerDiscovery.java`):** instalado e conectado via Wi-Fi LAN no **Motorola Edge 60 Fusion (Android 17 / API 37)** consumindo **`83,4 MB` PSS**, sem alterar launcher (`com.motorola.launcher3` preservado) nem configurações globais; bundle web `/pocket` de **`88,5 KB`**; Companion em **`0,52%` CPU** e **`75,3 MB` RAM**; **24/24 testes unitários e de integração passando**.
+  - **Validação ao vivo do Pocket Remote no Motorola Edge 60 Fusion:** touchpad relativo, cliques e scroll validados sobre TCP `:47324` (`290` movimentos, `1` clique e `94` scrolls com `0` pacotes descartados e desconexão limpa).
+  - **Samsung Galaxy M20:** APK compatível (`minSdk=21`) e fluxo de provisionamento prontos; **não validado fisicamente** (falha de carga/USB no aparelho de testes).
 - **Controle de brilho real e medidor de bateria do tablet (`v0.7.1`, validado ao vivo no GT-1440):**
   - APK quiosque `v0.7.1` (`28,4 KB`, **`31,9 MB` RAM PSS**) com `ACTION_BATTERY_CHANGED` (`level`, `AC`/`USB`/`BAT`, `mV`, `°C`), controle físico do backlight via `WindowManager.LayoutParams.screenBrightness` (`5..100%`, persistido em `SharedPreferences`, padrão `40%`) e redução física do backlight para `1%` (`0.01f`) durante `Sleep`.
   - Novo pill de bateria/brilho no header (`#btn-power`) e modal **Tablet Power & Display** (`10%`/`25%`/`40%`/`70%`/`100%`, `-10%`/`+10%`, fonte, mV, °C).
@@ -22,7 +23,7 @@
 - **Mouse Bridge Nativo — Etapa 1 (Atalho Manual, opcional, desativado por padrão em `config/mouse_bridge.json`):**
   - Captura Windows (`WH_MOUSE_LL` somente quando ativo + `RegisterHotKey` `Ctrl+Alt+G` / emergência `Ctrl+Alt+Esc` + liberação em suspensão/queda/timeout) e scaffold Linux preparados.
   - Canal TCP autenticado LAN-only (`:47323`, `TCP_NODELAY`, `30 Hz` coalescido, cliques ordenados, heartbeat `1 s` / timeout `2,5 s`).
-  - APK `v0.6.1` (`24,4 KB`, **`31,4 MB` RAM PSS**) com `CursorOverlayView` (sem `SYSTEM_ALERT_WINDOW`, dirty-rect sem redesenhar WebView) e cliques locais via `webView.dispatchTouchEvent`, instalado e conectado ao vivo no Genesis GT-1440 (`192.168.0.57`).
+  - APK `v0.6.1` (`24,4 KB`, **`31,4 MB` RAM PSS**) com `CursorOverlayView` (sem `SYSTEM_ALERT_WINDOW`, dirty-rect sem redesenhar WebView) e cliques locais via `webView.dispatchTouchEvent`, instalado e conectado ao vivo na LAN no Genesis GT-1440.
   - **Etapa 2 (travessia automática de borda)** deliberadamente aguardando validação física da Etapa 1 com o usuário.
 - **Mudança de paradigma concluída:** `PC ↔ Companion ↔ Tablet Genesis` opera como plataforma principal independente; o M5Stack Cardputer (`v0.6.0` compilado sem Hermes e com `Fn+L`) segue suportado como periférico opcional.
 - **Auditoria de desempenho e otimizações validadas:**
@@ -47,12 +48,12 @@
 - [x] CardDeck Pocket & Multi-Dispositivo: rotas `/pocket` + coexistência com Studio, pareamento PIN uso único, preferências independentes, revogação instantânea HTTP + TCP, proteção contra replay, texto Unicode PT-BR, permissões `remote_input` e arbitragem anti-conflito com Mouse Bridge (`test_pocket.py` — 3/3 OK).
 
 ### Testes Validados no Hardware Real (PC Windows + Genesis GT-1440 + Cardputer)
-- [x] **Mouse Bridge (Etapa 1) ao vivo no GT-1440:** `CardDeckDisplay.apk` `v0.6.1` (`24,4 KB`, **`31,4 MB` RAM PSS**), conexão TCP autenticada `:47323` (`192.168.0.57`, **RTT `16,0 ms`**), atalhos registrados sem conflito (`Ctrl+Alt+G` / `Ctrl+Alt+Esc`) e CPU do companion inalterada (**`0,88%`**). Aguardando validação física de uso do mouse + cliques com o usuário antes da Etapa 2 (travessia automática).
+- [x] **Mouse Bridge (Etapa 1) ao vivo no GT-1440:** `CardDeckDisplay.apk` `v0.6.1` (`24,4 KB`, **`31,4 MB` RAM PSS**), conexão TCP autenticada `:47323` na LAN (**RTT `16,0 ms`**, `487` movimentos e `92` cliques validados em uso real), atalhos registrados sem conflito (`Ctrl+Alt+G` / `Ctrl+Alt+Esc`) e CPU do companion inalterada (**`0,88%`**). Etapa 2 (travessia automática de borda) planejada.
 - [x] **Cenários 1, 2 e 3 (Independência):** companion iniciado com `--no-cardputer --no-ble`, servindo volume, mídia e estado ao vivo sem Bluetooth e sem Cardputer.
 - [x] **Cenários 4 e 6 (Volume & Audio Mixer no tablet):** toques reais no GT-1440 ajustaram volume e mute do Firefox (`100% → 95% → MUTE → UNMUTE`) com autenticação `HttpOnly` e feedback instantâneo; latência E2E medida de `17,8 ms`.
 - [x] **Cenários 5, 7 e 8 (Mídia, Macros e System Monitor sem Cardputer):** endpoints SMTC (`play_pause`/`next`/`prev`), macros diretas no SO e telemetria desacoplada validados.
-- [x] **Cenários 9, 10, 11 e 12 (Cardputer conectado/desconectado e sincronização):** serviço permanente conectou automaticamente ao Cardputer BLE GATT (`C0:4E:30:11:83:19`) em paralelo ao tablet e sincronizou alterações de estado.
-- [x] **Cenários 14 e 15 (Queda/retorno do companion e mudança de IP):** validados ao vivo no GT-1440 (overlay `STALE`/nativo + redescoberta automática UDP `47322` abandonando IP antigo `192.168.0.250` → `192.168.0.27`).
+- [x] **Cenários 9, 10, 11 e 12 (Cardputer conectado/desconectado e sincronização):** serviço permanente conectou automaticamente ao Cardputer via BLE GATT em paralelo ao tablet e sincronizou alterações de estado.
+- [x] **Cenários 14 e 15 (Queda/retorno do companion e mudança de IP):** validados ao vivo no GT-1440 (overlay `STALE`/nativo + redescoberta automática UDP `47322` após troca de IP DHCP na LAN).
 - [x] **Instância única e serviço permanente Windows:** `CardDeckCompanion` rodando silenciosamente em `pythonw.exe` via Agendador de Tarefas; segunda instância encerrada automaticamente com código `0`.
 - [x] **Compilação limpa do firmware `v0.6.0` (sem Hermes + `Fn+L`):** `RAM: 22,2%`, `Flash: 36,8%` (pronto para gravar quando o Cardputer for plugado via USB).
 

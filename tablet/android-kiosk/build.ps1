@@ -46,7 +46,9 @@ $resFlat = Join-Path $buildDir "res_flat"
 $genDir = Join-Path $buildDir "gen"
 $classesDir = Join-Path $buildDir "classes"
 $dexDir = Join-Path $buildDir "dex"
-$keystore = Join-Path $buildDir "carddeck-local.keystore"
+$keystore = if ($env:CARDDECK_KEYSTORE) { $env:CARDDECK_KEYSTORE } else { Join-Path $buildDir "carddeck-local.keystore" }
+$ksAlias  = if ($env:CARDDECK_KEY_ALIAS) { $env:CARDDECK_KEY_ALIAS } else { "carddeck" }
+$ksPass   = if ($env:CARDDECK_KEYSTORE_PASS) { $env:CARDDECK_KEYSTORE_PASS } else { "carddeck" }
 
 if (Test-Path $buildDir) {
     Remove-Item -Recurse -Force (Join-Path $buildDir "res_flat"), (Join-Path $buildDir "gen"), (Join-Path $buildDir "classes"), (Join-Path $buildDir "dex") -ErrorAction SilentlyContinue
@@ -96,18 +98,18 @@ $alignedApk = Join-Path $buildDir "app-aligned.apk"
 & $zipalign -f -p 4 $unalignedApk $alignedApk
 
 if (-not (Test-Path $keystore)) {
-    Write-Host "Generating local signing keystore (carddeck-local.keystore)..." -ForegroundColor Yellow
-    & $keytool -genkeypair -v -keystore $keystore -alias carddeck -keyalg RSA -keysize 2048 -validity 10000 `
-        -storepass carddeck -keypass carddeck -dname "CN=CardDeck Local, O=CardDeck, C=BR"
+    Write-Host "Generating local signing keystore ($keystore)..." -ForegroundColor Yellow
+    & $keytool -genkeypair -v -keystore $keystore -alias $ksAlias -keyalg RSA -keysize 2048 -validity 10000 `
+        -storepass $ksPass -keypass $ksPass -dname "CN=CardDeck Local, O=CardDeck, C=BR"
 }
 
 $finalApk = Join-Path $buildDir "CardDeckDisplay.apk"
 Write-Host "[6/6] Signing APK (v1+v2, min-sdk-version 17)..." -ForegroundColor Cyan
 & $apksigner sign `
     --ks $keystore `
-    --ks-key-alias carddeck `
-    --ks-pass pass:carddeck `
-    --key-pass pass:carddeck `
+    --ks-key-alias $ksAlias `
+    --ks-pass "pass:$ksPass" `
+    --key-pass "pass:$ksPass" `
     --min-sdk-version 17 `
     --v1-signing-enabled true `
     --v2-signing-enabled true `

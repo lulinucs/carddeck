@@ -50,7 +50,9 @@ $resFlat = Join-Path $buildDir "res_flat"
 $genDir = Join-Path $buildDir "gen"
 $classesDir = Join-Path $buildDir "classes"
 $dexDir = Join-Path $buildDir "dex"
-$keystore = Join-Path $buildDir "carddeck-pocket-local.keystore"
+$keystore = if ($env:CARDDECK_KEYSTORE) { $env:CARDDECK_KEYSTORE } else { Join-Path $buildDir "carddeck-pocket-local.keystore" }
+$ksAlias  = if ($env:CARDDECK_KEY_ALIAS) { $env:CARDDECK_KEY_ALIAS } else { "carddeckpocket" }
+$ksPass   = if ($env:CARDDECK_KEYSTORE_PASS) { $env:CARDDECK_KEYSTORE_PASS } else { "carddeck" }
 
 if (Test-Path $buildDir) {
     Remove-Item -Recurse -Force (Join-Path $buildDir "res_flat"), (Join-Path $buildDir "gen"), (Join-Path $buildDir "classes"), (Join-Path $buildDir "dex") -ErrorAction SilentlyContinue
@@ -101,18 +103,18 @@ $alignedApk = Join-Path $buildDir "app-aligned.apk"
 & $zipalign -f -p 4 $unalignedApk $alignedApk
 
 if (-not (Test-Path $keystore)) {
-    Write-Host "Generating local signing keystore (carddeck-pocket-local.keystore)..." -ForegroundColor Yellow
-    & $keytool -genkeypair -v -keystore $keystore -alias carddeckpocket -keyalg RSA -keysize 2048 -validity 10000 `
-        -storepass carddeck -keypass carddeck -dname "CN=CardDeck Pocket Local, O=CardDeck, C=BR"
+    Write-Host "Generating local signing keystore ($keystore)..." -ForegroundColor Yellow
+    & $keytool -genkeypair -v -keystore $keystore -alias $ksAlias -keyalg RSA -keysize 2048 -validity 10000 `
+        -storepass $ksPass -keypass $ksPass -dname "CN=CardDeck Pocket Local, O=CardDeck, C=BR"
 }
 
 $finalApk = Join-Path $buildDir "CardDeckPocket.apk"
 Write-Host "[6/6] Signing APK (v1+v2+v3, min-sdk-version 21)..." -ForegroundColor Cyan
 & $apksigner sign `
     --ks $keystore `
-    --ks-key-alias carddeckpocket `
-    --ks-pass pass:carddeck `
-    --key-pass pass:carddeck `
+    --ks-key-alias $ksAlias `
+    --ks-pass "pass:$ksPass" `
+    --key-pass "pass:$ksPass" `
     --min-sdk-version 21 `
     --v1-signing-enabled true `
     --v2-signing-enabled true `

@@ -1,40 +1,40 @@
-# CardDeck — Arquitetura Multiplataforma
+# CardDeck — Arquitetura do Ecossistema
 
-O **CardDeck** foi projetado com **separação estrita entre o firmware embarcado e os sistemas operacionais do host** (Windows e Linux, com foco especial em **Pop!_OS 24.04**).
+O **CardDeck** é uma plataforma modular e local-first composta por quatro modalidades que compartilham um único backend central, o mesmo cache de telemetria e o mesmo estado em tempo real — sem duplicar coletores nem exigir nuvem.
 
-## Princípios Arquiteturais
+## 1. Os Quatro Componentes
 
-1. **Firmware único e agnóstico de SO (`firmware/`):**
-   - O M5Stack Cardputer não sabe e não precisa saber se está conectado ao Windows ou ao Linux.
-   - Comandos multimídia básicos usam padrões universais **USB HID** e **Bluetooth LE HID (HOGP)**, funcionando sem software adicional em ambos os sistemas.
-   - Recursos avançados (mixer por aplicativo, metadados de reprodução, macros autorizadas, telemetria e Hermes) usam o protocolo **NDJSON v1** idêntico em todas as plataformas ([docs/PROTOCOL.md](PROTOCOL.md)).
+1. **CardDeck Companion (`companion/carddeck_companion/`):**
+   - Serviço Python executado na sessão do usuário no PC.
+   - Coleta estado do SO em threads desacopladas (telemetria em cadências escalonadas, mídia SMTC em thread MTA dedicada, mixer de áudio thread-safe).
+   - Expõe servidor HTTP LAN-only (`:47321`), descoberta UDP (`:47322`), Mouse Bridge TCP (`:47323`, opcional) e Pocket Remote TCP (`:47324`, permissão por dispositivo).
+   - Gerencia identidades individuais, pareamento por PIN, preferências por aparelho e revogação via `DeviceRegistry`.
+2. **CardDeck Studio (`/` + `tablet/android-kiosk/`):**
+   - Interface web ES5 otimizada para WebKit legado (`Android 4.2.2`, API 17) hospedada em um APK quiosque Java puro de `28,4 KB` (`com.carddeck.display`).
+   - Inclui descoberta UDP, recuperação automática pós-queda/mudança de IP, **Mouse Bridge** (`PC → Tablet` com cursor nativo em `Canvas`) e gestão de bateria/backlight físico.
+3. **CardDeck Pocket (`/pocket` + `pocket/android-pocket/`):**
+   - Interface web mobile-first isolada do WebKit legado, hospedada em um aplicativo Android convencional Java puro de `32,5 KB` (`com.carddeck.pocket`, `minSdk=21`, `targetSdk=34`).
+   - Compartilha `ServerDiscovery.java` com o Studio e adiciona **Pocket Remote** (`Smartphone → PC`, touchpad virtual + teclado remoto Unicode).
+4. **CardDeck Physical (`firmware/`):**
+   - Firmware único e agnóstico de SO para o **M5Stack Cardputer (ESP32-S3)** operando como periférico opcional e independente via **USB HID/CDC** e **BLE HID/GATT** usando o protocolo NDJSON v1 ([PROTOCOL.md](PROTOCOL.md)).
 
-2. **Serviço Companion em camadas (`companion/carddeck_companion/`):**
-   - **Camada comum (agnóstica de SO):**
-     - `protocol.py`: serialização, validação e sanitização ASCII do protocolo v1.
-     - `serial_link.py`: autodetecção multiplataforma da interface TinyUSB CDC (`VID 303A:1001`, `MI_01` no Windows e `:1.1` / `/dev/ttyACM*` no Linux), reconexão automática e leitura não-bloqueante.
-     - `ble_link.py`: transporte bidirecional **BLE GATT Companion (NUS)** via `bleak` (WinRT no Windows + BlueZ no Linux), ativado automaticamente quando o cabo USB é desconectado — zero Wi-Fi, IP ou DNS.
-     - `service.py`: loop principal, troca automática USB CDC ↔ BLE GATT, polling, difusão de estado e despacho de comandos para o backend ativo.
-     - `backends/base.py`: contratos abstratos (`AudioBackend`, `MediaBackend`, `MacroBackend`, `TelemetryBackend`, `PlatformBackend`) e persistência compartilhada (`FavoritesStore`).
-     - `backends/__init__.py`: detecção automática de plataforma (`create_backend`) baseada em `sys.platform`.
-   - **Backends específicos por SO (`backends/windows/` e `backends/linux/`):**
-     - Implementam os mesmos contratos e produzem exatamente o mesmo schema do protocolo v1.
-     - Quando um recurso ou sensor não está disponível na plataforma ou sessão gráfica, retornam indisponibilidade explícita (`-1`, `None` ou `NONE`) — nunca valores inventados.
-
-## Matriz de Backends por Plataforma
+## 2. Separação de Backends por SO
 
 | Subsistema | Windows (`backends/windows/`) | Linux / Pop!_OS 24.04 (`backends/linux/`) |
 | --- | --- | --- |
-| **Áudio (Master + por App)** | `pycaw` (`IAudioEndpointVolume` + `ISimpleAudioVolume` via COM) — **Implementado** | PipeWire / PulseAudio (`wpctl` / `pactl` / `pulsectl`) — **Planejado** |
-| **Metadados de Mídia** | Windows SMTC (`winrt-Windows.Media.Control`) — **Implementado** | MPRIS2 sobre D-Bus (`org.mpris.MediaPlayer2.*`) — **Planejado** |
-| **Telemetria (Fase 4)** | `psutil` + APIs/ferramentas de GPU/sensores disponíveis (ex.: `nvidia-smi`) | `psutil` + `lm-sensors` + ferramentas de GPU (`nvidia-smi`, `sysfs` AMD/Intel) |
-| **Macros & Controle de Janelas (Fase 4)** | Win32 / `subprocess` autorizado / atalhos locais | Compatível com **Wayland (COSMIC/GNOME)** e **X11**, respeitando limitações de segurança de cada sessão |
-| **Descoberta Serial USB CDC** | `VID_303A&PID_1001&MI_01` (`COMx`) — **Implementado** | `VID_303A&PID_1001` interface `:1.1` (`/dev/ttyACM*`) — **Implementado** |
+| **Áudio (Master + por App)** | `pycaw` (`IAudioEndpointVolume` + `ISimpleAudioVolume`) — **Validado** | PipeWire / PulseAudio — **Scaffold preparado (não validado)** |
+| **Metadados & Mídia** | WinRT SMTC (thread MTA dedicada + Pillow JPEG) — **Validado** | MPRIS2 sobre D-Bus — **Scaffold preparado (não validado)** |
+| **Telemetria** | `psutil` + `NtQuerySystemInformation` + `nvml.dll` — **Validado** | `psutil` + `lm-sensors` + sysfs/GPU — **Planejado** |
+| **Macros** | Win32 / `subprocess` autorizado / atalhos locais — **Validado** | Wayland (`xdg-open`, `loginctl`) / X11 — **Planejado** |
+| **Mouse Bridge (Captura)** | Win32 `RegisterHotKey` + `WH_MOUSE_LL` (ativo sob demanda) — **Validado** | Scaffold documentando X11 vs. Wayland (`libei`) — **Não validado** |
+| **Pocket Remote (Injeção)** | Win32 `user32.SendInput` + `KEYEVENTF_UNICODE` — **Validado** | Scaffold documentando `xdg-desktop-portal` / `libei` / XTest — **Não validado** |
+| **Descoberta Serial USB CDC** | `VID_303A&PID_1001&MI_01` (`COMx`) — **Validado** | `VID_303A&PID_1001` interface `:1.1` (`/dev/ttyACM*`) — **Implementado (não validado em Linux)** |
 
-## Considerações de Wayland vs X11 no Linux (Pop!_OS 24.04)
+## 3. Convivência e Arbitragem entre Mouse Bridge e Pocket Remote
 
-O backend Linux detecta automaticamente a sessão gráfica (`XDG_SESSION_TYPE` / `WAYLAND_DISPLAY` / `DISPLAY`):
-
-- **Ações independentes de compositor** (abrir apps/URLs via `xdg-open`, executar scripts locais autorizados, controle de áudio PipeWire, bloqueio via `loginctl lock-session`, controle de microfone via PipeWire) funcionam igualmente em Wayland (COSMIC/GNOME) e X11.
-- **Atalhos de teclado globais:** em Wayland, compositores bloqueiam injeção arbitrária de teclas por aplicativos comuns; o CardDeck aproveita o **teclado HID físico nativo (USB/BLE HID)** do próprio Cardputer para atalhos convencionais, alternância de janelas e workspaces sem depender de gambiarras no Wayland.
-- **Alternância de janelas / screenshots / automação de janela:** respeita as APIs disponíveis do ambiente (`xdg-desktop-portal`, utilitários COSMIC/GNOME no Wayland ou `xdotool`/`wmctrl` no X11), reportando claramente quando uma ação específica não for suportada na sessão atual.
+- **Mouse Bridge (`PC → Tablet`, TCP `:47323`):** captura o mouse físico do PC sob demanda (`Ctrl + Alt + G`) e envia coordenadas normalizadas ao Genesis, que desenha o cursor em uma `View` nativa e despacha `MotionEvent` localmente na `WebView`.
+- **Pocket Remote (`Smartphone → PC`, TCP `:47324`):** recebe deltas relativos, cliques, scroll e teclado Unicode do smartphone autorizado e injeta no Windows via `SendInput`.
+- **Proteção contra loops e disputas:**
+  1. Todo evento `SendInput` do Pocket Remote carrega `dwExtraInfo = 0x4344504B`; o hook `WH_MOUSE_LL` do Mouse Bridge ignora `LLMHF_INJECTED` e esse marcador.
+  2. Enquanto o Mouse Bridge está capturado no Genesis, o Pocket Remote bloqueia eventos de mouse (`BUSY`) e solta qualquer botão pressionado.
+  3. Apenas um smartphone detém o lock de entrada remota por vez; desconexão, pausa do app, timeout de heartbeat ou revogação acionam `release_all()`.

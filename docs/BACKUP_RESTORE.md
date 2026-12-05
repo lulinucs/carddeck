@@ -2,25 +2,26 @@
 
 Antes de gravar o firmware do **CardDeck**, foi realizado um backup completo da memória flash de **8 MB** (`0x00000000` até `0x00800000`) do M5Stack Cardputer conectado na porta `COM3`.
 
-## Informações do dispositivo e do backup
+## Informações do dispositivo e do backup (exemplo de referência)
 
-- **Chip:** ESP32-S3 (QFN56, rev v0.2)
-- **Flash:** 8 MB embarcada (GigaDevice, quad, 3.3 V)
-- **MAC:** `c0:4e:30:11:83:18`
+- **Chip:** ESP32-S3 (QFN56)
+- **Flash:** 8 MB embarcada (quad, 3.3 V)
 - **Arquivo local (não versionado no Git):** `backups/cardputer_factory_8mb.bin`
 - **Tamanho:** `8.388.608` bytes (`0x800000`)
-- **SHA-256:** `25D84E75070E13F9D353FA6301218C8A5A4E3A73C46419DBBA0D5FD1E501050A`
-- **Integridade verificada:** `esptool.py verify_flash` -> `-- verify OK (digest matched)`
-- **Conteúdo identificado no dump:** Tabela de partições com `app0` (`M5Launcher` para `m5stack-cardputer`) e `app1`.
+- **Integridade recomendada:** validar sempre com `esptool.py verify_flash` -> `-- verify OK (digest matched)` e guardar o hash em `backups/cardputer_factory_8mb.sha256`.
+- **Conteúdo típico do dump de fábrica:** tabela de partições original do M5Stack Cardputer (`app0` / `M5Launcher` e `app1`).
 
-## Verificar integridade do arquivo de backup (PowerShell)
+## Como criar o seu backup antes do primeiro flash
 
 ```powershell
-(Get-FileHash .\backups\cardputer_factory_8mb.bin -Algorithm SHA256).Hash
+$py = "$env:USERPROFILE\.platformio\penv\Scripts\python.exe"
+$esp = "$env:USERPROFILE\.platformio\packages\tool-esptoolpy\esptool.py"
+New-Item -ItemType Directory -Force -Path .\backups | Out-Null
+& $py $esp --chip esp32s3 --port COM3 --baud 921600 read_flash 0x0 0x800000 .\backups\cardputer_factory_8mb.bin
+(Get-FileHash .\backups\cardputer_factory_8mb.bin -Algorithm SHA256).Hash | Set-Content .\backups\cardputer_factory_8mb.sha256
 ```
 
-O hash deve corresponder exatamente a:
-`25D84E75070E13F9D353FA6301218C8A5A4E3A73C46419DBBA0D5FD1E501050A`
+> Nunca envie dumps completos da flash (`backups/*.bin`) para repositórios públicos: eles podem conter firmware proprietário de fábrica, calibrações e credenciais Wi-Fi/BLE armazenadas na NVS.
 
 ## Como restaurar o firmware original
 

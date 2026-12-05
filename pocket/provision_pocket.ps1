@@ -2,7 +2,7 @@
 # Strictly selects the target smartphone by explicit -Serial and NEVER modifies global Android settings.
 #
 # Usage:
-#   .\pocket\provision_pocket.ps1 -Serial ZF5258M27T [-Rebuild] [-AllowRemote] [-DeviceName "Motorola Edge 60 Fusion"]
+#   .\pocket\provision_pocket.ps1 -Serial <SERIAL_ADB> [-Rebuild] [-AllowRemote] [-DeviceName "Meu Smartphone"]
 param(
     [Parameter(Mandatory = $true)]
     [string]$Serial,

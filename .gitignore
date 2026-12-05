@@ -36,7 +36,11 @@ credentials/
 tablet/android-kiosk/build/
 pocket/android-pocket/build/
 *.apk
+*.idsig
 *.keystore
+
+# Local scratch notes
+prompt.md
 
 # OS / Editor files
 .DS_Store

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="CardDeck Logo">
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="#0E131B" stroke="#273446" stroke-width="4"/>
+  <rect x="34" y="46" width="188" height="164" rx="26" fill="#161F2B" stroke="#2D3C52" stroke-width="3"/>
+  <rect x="54" y="68" width="68" height="56" rx="12" fill="#F59E0B"/>
+  <rect x="134" y="68" width="68" height="56" rx="12" fill="#34D399"/>
+  <rect x="54" y="134" width="68" height="56" rx="12" fill="#60A5FA"/>
+  <rect x="134" y="134" width="68" height="56" rx="12" fill="#F43F5E"/>
+  <circle cx="58" cy="28" r="5" fill="#34D399"/>
+  <circle cx="76" cy="28" r="5" fill="#F59E0B" opacity="0.75"/>
+  <rect x="158" y="24" width="44" height="8" rx="4" fill="#334155"/>
+</svg>

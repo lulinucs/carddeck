@@ -33,7 +33,7 @@ Interface principal de controle e monitoramento do CardDeck, rodando em um table
 
 ## 2. Desempenho Medido — Antes (`v0.5.0`) vs. Depois (`v0.6.0`)
 
-Medições reais no PC Windows (`DESKTOP-K4OUCHU`, GTX 1650, ~310 processos) e no tablet Genesis GT-1440:
+Medições reais em um PC Windows de testes (GPU GTX 1650, ~310 processos) e no tablet Genesis GT-1440:
 
 | Métrica | `v0.5.0` (Antes) | `v0.6.0` (Depois) | Melhoria |
 |---|---|---|---|
@@ -65,7 +65,7 @@ Medições reais no PC Windows (`DESKTOP-K4OUCHU`, GTX 1650, ~310 processos) e n
 - O companion responde a `CARDDECK_DISCOVER_V1` na porta UDP `47322`.
 - O APK ([tablet/android-kiosk/](../tablet/android-kiosk/)) atua como *Home Launcher*, `BootReceiver`, watchdog e cliente WebView com toque habilitado para botões grandes (sem swipe/zoom/long-press).
 - Em caso de mudança de IP por DHCP ou boot com o PC desligado, o overlay nativo escuro redescobre o novo IP automaticamente via UDP `47322` e reconecta sem intervenção humana.
-- **Opcional:** configurar reserva DHCP no roteador (`192.168.0.1`) para o MAC do PC garante IP fixo adicional na LAN.
+- **Opcional:** configurar reserva DHCP no roteador local para o MAC do PC garante IP fixo adicional na LAN.
 
 ## 5. Limitações Remanescentes Conhecidas
 - **Barra de navegação do Android 4.2.2:** por limitação da API 17 (anterior ao *Immersive Sticky* da API 19), tocar na tela faz a barra de navegação inferior aparecer brevemente (~1,5–3 s) até o APK ocultá-la novamente. O layout foi dimensionado para que os botões de paginação permaneçam acessíveis mesmo durante esse intervalo.
