@@ -24,6 +24,7 @@ COMPANION_TX_UUID      = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
 
 try:
     from bleak import BleakClient, BleakScanner
+    from bleak.backends.device import BLEDevice
 
     _BLEAK_AVAILABLE = True
 except Exception:
@@ -187,14 +188,20 @@ class CardDeckBleLink:
                 disconnected.set()
 
             try:
+                # Wrap MAC in BLEDevice on Windows so BleakClient skips advertisement scanning
+                # and attaches directly to the already-connected paired BLE HID peripheral.
+                target_arg: Any = (
+                    BLEDevice(target, self._device_name, None)
+                    if sys.platform == "win32"
+                    else target
+                )
                 client_kwargs: Dict[str, Any] = {
                     "disconnected_callback": _on_disc,
                     "timeout": 8.0,
                 }
                 if sys.platform == "win32":
-                    # Bypass stale Windows GATT service cache so newly added Companion NUS UUID is discovered
-                    client_kwargs["winrt"] = {"use_cached_services": False}
-                async with BleakClient(target, **client_kwargs) as client:
+                    client_kwargs["winrt"] = {"use_cached_services": True}
+                async with BleakClient(target_arg, **client_kwargs) as client:
                     # Verify Companion GATT service is present
                     has_rx = False
                     has_tx = False
