@@ -35,12 +35,12 @@ void Renderer::showBootSplash(const char* boardName) {
 
     canvas_.setTextSize(1);
     canvas_.setTextColor(theme::kAmberBright, theme::kBg);
-    canvas_.drawString("CORE CONTROLLER // PHASE 1", kScreenWidth / 2, 64);
+    canvas_.drawString("WIRELESS DECK // PHASE 2", kScreenWidth / 2, 64);
 
     drawSegmentedBar(canvas_, 52, 78, 17, 17, 6, 8, 2, theme::kGreenMid, theme::kGreenFaint);
 
     char hwLine[40];
-    std::snprintf(hwLine, sizeof(hwLine), "%s | v%s | USB HID+CDC", boardName, CARDDECK_VERSION);
+    std::snprintf(hwLine, sizeof(hwLine), "%s | v%s | USB + BLE HID", boardName, CARDDECK_VERSION);
     canvas_.setTextColor(theme::kGreenMid, theme::kBg);
     canvas_.drawString(hwLine, kScreenWidth / 2, 102);
 
@@ -81,15 +81,23 @@ void Renderer::drawTopBar(const AppState& state, uint32_t nowMs) {
     canvas_.setTextColor(theme::kGreenBright, theme::kBarBg);
     canvas_.drawString("CARDDECK", 4, 8);
 
-    // Active transport badge
-    const bool mounted = state.device.usbMounted;
-    const uint16_t badgeBorder = mounted ? theme::kGreenMid : theme::kAmberBright;
-    const uint16_t badgeText = mounted ? theme::kGreenBright : theme::kAmberBright;
+    // Active transport badge (explicit USB vs BLE selection)
+    bool linkReady = false;
+    const char* badgeLabel = "USB:--";
+    if (state.activeTransport == TransportType::BleHid) {
+        linkReady = (state.device.bleState == BleConnectionState::Connected);
+        badgeLabel = linkReady ? "BLE:OK" : "BLE:PR";
+    } else {
+        linkReady = state.device.usbMounted;
+        badgeLabel = linkReady ? "USB:OK" : "USB:--";
+    }
+    const uint16_t badgeBorder = linkReady ? theme::kGreenMid : theme::kAmberBright;
+    const uint16_t badgeText = linkReady ? theme::kGreenBright : theme::kAmberBright;
     canvas_.fillRect(58, 2, 46, 12, theme::kPanelBg);
     canvas_.drawRect(58, 2, 46, 12, badgeBorder);
     canvas_.setTextDatum(middle_center);
     canvas_.setTextColor(badgeText, theme::kPanelBg);
-    canvas_.drawString(mounted ? "USB:OK" : "USB:--", 81, 8);
+    canvas_.drawString(badgeLabel, 81, 8);
 
     // Toast or Fn badge in center slot
     if (state.fnHeld) {
@@ -150,7 +158,7 @@ void Renderer::drawNavBar(const AppState& state) {
         canvas_.fillRect(0, theme::kNavBarTop, kScreenWidth, theme::kNavBarH, theme::kAmberDim);
         canvas_.setTextDatum(middle_center);
         canvas_.setTextColor(theme::kAmberBright, theme::kAmberDim);
-        canvas_.drawString("FN: [-/=]BRT  [,//]TAB  [`]MEDIA", kScreenWidth / 2, theme::kNavBarTop + 8);
+        canvas_.drawString("FN:[T]USB/BLE [X]UNPAIR [-/=]BRT", kScreenWidth / 2, theme::kNavBarTop + 8);
         return;
     }
 

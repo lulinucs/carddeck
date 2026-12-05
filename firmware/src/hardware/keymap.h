@@ -33,6 +33,8 @@ enum class Action : uint8_t {
     // Device utilities (Fn layer)
     BrightnessDown,
     BrightnessUp,
+    ToggleTransport,
+    ClearBleBonds,
 };
 
 inline bool isActionRepeatable(Action action) {
@@ -66,6 +68,9 @@ inline Action mapKeyToAction(uint8_t baseKeyCode, bool fnHeld) {
             case '[': return Action::BrightnessDown;
             case '=':
             case ']': return Action::BrightnessUp;
+            case 't':
+            case 'b': return Action::ToggleTransport;
+            case 'x': return Action::ClearBleBonds;
             case ',': return Action::PrevMode;
             case '/': return Action::NextMode;
             case ';': return Action::NavUp;

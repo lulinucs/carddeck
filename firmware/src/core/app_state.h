@@ -72,6 +72,8 @@ struct DeviceStatus {
     int16_t batteryMv = 0;
     bool usbMounted = false;
     bool cdcConnected = false;
+    BleConnectionState bleState = BleConnectionState::Off;
+    uint8_t bleBondCount = 0;
     bool companionConnected = false;  // Phase 3
     uint8_t brightness = 180;
     DisplayPowerState powerState = DisplayPowerState::Active;
@@ -84,6 +86,7 @@ struct AppState {
 
     bool fnHeld = false;
     uint32_t lastInputMs = 0;
+    uint32_t unpairConfirmUntilMs = 0;
 
     char toastText[32] = {0};
     bool toastAmber = false;

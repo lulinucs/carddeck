@@ -95,12 +95,22 @@ void drawMediaScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {
 
     canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
     canvas.drawString("HID:", 8, 43);
-    if (state.device.usbMounted) {
-        canvas.setTextColor(theme::kGreenBright, theme::kPanelBg);
-        canvas.drawString("USB CONSUMER CONTROL READY", 36, 43);
+    if (state.activeTransport == TransportType::BleHid) {
+        if (state.device.bleState == BleConnectionState::Connected) {
+            canvas.setTextColor(theme::kGreenBright, theme::kPanelBg);
+            canvas.drawString("BLE HID CONNECTED (USB MUTED)", 36, 43);
+        } else {
+            canvas.setTextColor(theme::kAmberBright, theme::kPanelBg);
+            canvas.drawString("BLE ADV: \"CardDeck\" (PAIRING)", 36, 43);
+        }
     } else {
-        canvas.setTextColor(theme::kAmberBright, theme::kPanelBg);
-        canvas.drawString("NO USB HOST — CONNECT PC", 36, 43);
+        if (state.device.usbMounted) {
+            canvas.setTextColor(theme::kGreenBright, theme::kPanelBg);
+            canvas.drawString("USB HID READY (BLE STANDBY)", 36, 43);
+        } else {
+            canvas.setTextColor(theme::kAmberBright, theme::kPanelBg);
+            canvas.drawString("NO USB HOST (FN+T FOR BLE)", 36, 43);
+        }
     }
 
     // Output activity meter + last command readout
@@ -132,9 +142,11 @@ void drawMediaScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {
 
     const char* shortTag = "IDLE";
     if (cmdRecent) {
-        shortTag = state.media.lastCommandOk
-                       ? mediaCommandShortLabel(state.media.lastCommand)
-                       : "NOUSB";
+        if (state.media.lastCommandOk) {
+            shortTag = mediaCommandShortLabel(state.media.lastCommand);
+        } else {
+            shortTag = (state.activeTransport == TransportType::BleHid) ? "NOBLE" : "NOUSB";
+        }
     }
     canvas.setTextDatum(middle_center);
     canvas.setTextColor(pillText, theme::kPanelBg);
@@ -175,21 +187,29 @@ void drawMediaScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {
     // Bottom hint / last TX line
     canvas.setTextDatum(top_left);
     char line[44];
-    if (state.media.lastCommand != MediaCommand::None &&
-        (nowMs - state.media.lastCommandMs) < 4000) {
+    if (state.unpairConfirmUntilMs != 0 && nowMs < state.unpairConfirmUntilMs) {
+        std::snprintf(line, sizeof(line), "CONFIRM: PRESS FN+X TO CLEAR BONDS");
+        canvas.setTextColor(theme::kAmberBright, theme::kBg);
+    } else if (state.media.lastCommand != MediaCommand::None &&
+               (nowMs - state.media.lastCommandMs) < 4000) {
         if (state.media.lastCommandOk) {
             std::snprintf(line,
                           sizeof(line),
-                          "TX #%lu: %s",
+                          "%s #%lu: %s",
+                          transportName(state.activeTransport),
                           static_cast<unsigned long>(state.media.txCount),
                           mediaCommandLongLabel(state.media.lastCommand));
             canvas.setTextColor(theme::kGreenMid, theme::kBg);
         } else {
-            std::snprintf(line, sizeof(line), "ERR: USB HID NOT MOUNTED");
+            std::snprintf(line,
+                          sizeof(line),
+                          (state.activeTransport == TransportType::BleHid)
+                              ? "ERR: BLE NOT CONNECTED"
+                              : "ERR: USB HID NOT MOUNTED");
             canvas.setTextColor(theme::kAmberBright, theme::kBg);
         }
     } else {
-        std::snprintf(line, sizeof(line), "HOLD Q/W:REPEAT  FN -/=:BRT");
+        std::snprintf(line, sizeof(line), "FN+T:USB/BLE  FN+X:UNPAIR  FN -/=");
         canvas.setTextColor(theme::kGreenDim, theme::kBg);
     }
     canvas.drawString(line, 5, 107);
@@ -228,11 +248,17 @@ void drawMixerScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {
 
     canvas.setTextDatum(top_left);
     canvas.setTextColor(theme::kGreenDim, theme::kBg);
-    canvas.drawString(state.device.usbMounted
-                          ? "Q/W/M: HID VOL ACTIVE | ESC:MEDIA"
-                          : "USB UNPLUGGED         | ESC:MEDIA",
-                      5,
-                      107);
+    const bool activeReady =
+        (state.activeTransport == TransportType::BleHid)
+            ? (state.device.bleState == BleConnectionState::Connected)
+            : state.device.usbMounted;
+    char mixHint[40];
+    std::snprintf(mixHint,
+                  sizeof(mixHint),
+                  "Q/W/M:%s %s | ESC:MEDIA",
+                  transportName(state.activeTransport),
+                  activeReady ? "OK" : "--");
+    canvas.drawString(mixHint, 5, 107);
 }
 
 void drawMacrosScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {
@@ -324,22 +350,26 @@ void drawSystemScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {
     const uint32_t secs = up % 60UL;
     const uint8_t brtPct = static_cast<uint8_t>((static_cast<uint16_t>(state.device.brightness) * 100U) / 255U);
 
-    canvas.setTextColor(state.device.usbMounted ? theme::kGreenBright : theme::kAmberBright,
-                        theme::kPanelBg);
+    const bool activeOk =
+        (state.activeTransport == TransportType::BleHid)
+            ? (state.device.bleState == BleConnectionState::Connected)
+            : state.device.usbMounted;
+    canvas.setTextColor(activeOk ? theme::kGreenBright : theme::kAmberBright, theme::kPanelBg);
     std::snprintf(buf,
                   sizeof(buf),
-                  "USB : %s",
-                  state.device.usbMounted ? "HID+CDC OK" : "NO HOST");
+                  "TX:%s  BLE:%s(B%u)",
+                  transportName(state.activeTransport),
+                  bleStateLabel(state.device.bleState),
+                  static_cast<unsigned>(state.device.bleBondCount));
     canvas.drawString(buf, 8, 96);
 
     canvas.setTextDatum(top_right);
     canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
     std::snprintf(buf,
                   sizeof(buf),
-                  "BRT:%u%% %02lu:%02lu:%02lu",
+                  "B:%u%% %02lu:%02lu",
                   static_cast<unsigned>(brtPct),
-                  static_cast<unsigned long>(hrs),
-                  static_cast<unsigned long>(mins),
+                  static_cast<unsigned long>(hrs * 60UL + mins),
                   static_cast<unsigned long>(secs));
     canvas.drawString(buf, 232, 96);
 }

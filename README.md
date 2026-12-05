@@ -2,23 +2,23 @@
 
 Central física de controle multimídia, mixer de áudio, macros e monitoramento para **M5Stack Cardputer (ESP32-S3)**, com interface inspirada em equipamentos eletrônicos vintage e terminais fósforo-verde/âmbar (240 × 135 px).
 
-## Estado Atual — Fase 1 (CardDeck Core)
+## Estado Atual — Fase 2 (Wireless / BLE HID — `v0.2.0`)
 
-- **Firmware compilado e gravado** no M5Stack Cardputer (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash).
+- **Fase 1 (CardDeck Core) validada fisicamente** e **Fase 2 (Wireless) gravada** no M5Stack Cardputer (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash).
 - **Backup integral de fábrica (8 MB)** salvo localmente e validado por SHA-256 + `esptool verify_flash` (instruções em [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)).
-- **USB Composto (HID + CDC)** ativo no Windows sem drivers adicionais:
-  - `HID-compliant consumer control device` (controle multimídia)
-  - `HID Keyboard Device` (base pronta para atalhos locais)
-  - `USB Serial Device` (CDC para logs, protocolo companion futuro e regravação)
+- **Seleção explícita de transporte (USB HID vs Bluetooth LE HID):**
+  - `USB HID` (padrão): dispositivo composto (`HID Consumer Control` + `HID Keyboard` + `USB CDC`) sem drivers adicionais; advertising BLE desligado para evitar comandos duplicados e economizar bateria.
+  - `BLE HID` (`Fn + T` ou `Fn + B`): perfil HOGP seguro (`CardDeck`) com Consumer Control + Keyboard + Battery Service (`0x180F`), bonding persistente (IRK/LTK) para reconexão automática no Windows e remoção de pareamentos via `Fn + X` (confirmação em 2 passos). Em modo BLE, comandos USB HID ficam silenciados mesmo carregando no cabo.
+- **Persistência em NVS (`Preferences`):** transporte ativo e nível de brilho são salvos na flash e restaurados automaticamente ao reiniciar.
 - **Cinco modos navegáveis** com identidade visual retrô em sprite double-buffered (`M5Canvas`, zero flicker):
-  - `1: MEDIA` — controle multimídia USB HID funcional com medidor de saída e feedback imediato de teclas
+  - `1: MEDIA` — controle multimídia via USB HID ou BLE HID, medidor de saída e feedback imediato
   - `2: MIXER` — interface reservada (Fase 3 — requer serviço companion)
   - `3: MACROS` — grade reservada (Fase 4 — requer configuração local/companion)
-  - `4: SYSTEM` — telemetria do PC marcada como `N/A` (Fase 4) + **diagnósticos reais ao vivo do Cardputer** (placa detectada, bateria %/mV, estado USB, brilho e uptime)
+  - `4: SYSTEM` — telemetria do PC marcada como `N/A` (Fase 4) + **diagnósticos reais ao vivo** (placa, bateria %/mV, transporte ativo, estado BLE + contagem de bonds, brilho e uptime)
   - `5: HERMES` — painel reservado em standby (Fase 5 — sem credenciais ou dados fictícios)
-- **Energia para uso em mesa:** ajuste de brilho, redução automática após 90 s, suspensão da tela após 5 min e despertar instantâneo sem disparar comandos acidentais.
+- **Energia para uso em mesa:** ajuste de brilho persistido, redução automática após 90 s, suspensão da tela após 5 min e despertar instantâneo sem disparar comandos acidentais.
 
-## Mapa de Teclas (Fase 1)
+## Mapa de Teclas (Fase 2)
 
 | Tecla | Função |
 | --- | --- |
@@ -30,7 +30,9 @@ Central física de controle multimídia, mixer de áudio, macros e monitoramento
 | `M` | Mute / Unmute |
 | `` ` `` (Esc) / `Fn + \`` / `Del` | Voltar para `MEDIA` |
 | `Enter` | Confirmar / verificar status |
-| `Fn + -` / `Fn + =` (ou `Fn + [` / `]`) | Diminuir / aumentar brilho da tela |
+| `Fn + T` (ou `Fn + B`) | Alternar transporte ativo (`USB` ↔ `BLE`, salvo na NVS) |
+| `Fn + X` (2× em até 4 s) | Remover todos os pareamentos BLE salvos |
+| `Fn + -` / `Fn + =` (ou `Fn + [` / `]`) | Diminuir / aumentar brilho da tela (salvo na NVS) |
 | Botão lateral `G0` | Desperta a tela ou alterna entre `MEDIA` e `SYSTEM` |
 
 ## Estrutura do Repositório
@@ -65,8 +67,8 @@ cd firmware
 
 ## Roadmap
 
-- **Fase 1 — CardDeck Core:** concluída em código e gravada (aguardando validação física).
-- **Fase 2 — Wireless:** Bluetooth LE HID, pareamento, reconexão e seleção explícita de transporte.
+- **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
+- **Fase 2 — Wireless:** implementada e gravada (`v0.2.0` — aguardando validação física de pareamento/reconexão BLE).
 - **Fase 3 — Audio Mixer:** serviço companion em Python (`pycaw` + `pyserial`), protocolo versionado, volume real e mixer por aplicativo.
 - **Fase 4 — Macros e System Monitor:** macros por arquivo de configuração local e telemetria real (`psutil`).
 - **Fase 5 — Hermes:** integração com painel de agentes, cotas e notificações.

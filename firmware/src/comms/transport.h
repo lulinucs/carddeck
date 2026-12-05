@@ -6,7 +6,13 @@ namespace carddeck {
 
 enum class TransportType : uint8_t {
     UsbHid = 0,
-    BleHid = 1,  // Reserved for Phase 2
+    BleHid = 1,
+};
+
+enum class BleConnectionState : uint8_t {
+    Off = 0,
+    Advertising = 1,
+    Connected = 2,
 };
 
 enum class MediaCommand : uint8_t {
@@ -19,6 +25,18 @@ enum class MediaCommand : uint8_t {
     PrevTrack,
     Stop,
 };
+
+inline const char* transportName(TransportType t) {
+    return (t == TransportType::BleHid) ? "BLE" : "USB";
+}
+
+inline const char* bleStateLabel(BleConnectionState s) {
+    switch (s) {
+        case BleConnectionState::Connected:   return "CONN";
+        case BleConnectionState::Advertising: return "PAIR";
+        default:                              return "OFF";
+    }
+}
 
 inline const char* mediaCommandShortLabel(MediaCommand cmd) {
     switch (cmd) {
