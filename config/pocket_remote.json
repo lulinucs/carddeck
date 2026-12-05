@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "port": 47324,
+  "heartbeat_timeout_s": 4.0,
+  "max_events_per_sec": 180
+}

@@ -22,6 +22,7 @@ from .backends import create_backend
 from .backends.base import EMPTY_MEDIA, PlatformBackend
 from .ble_link import CardDeckBleLink
 from .mouse_bridge import MouseBridgeConfig, MouseBridgeServer
+from .pocket_remote import PocketRemoteConfig, PocketRemoteServer
 from .protocol import (
     build_disp_ack,
     build_hid_key,
@@ -56,8 +57,10 @@ ALLOWED_HTTP_ACTIONS = frozenset(
         "media_prev",
         "media_seek",
         "master_vol",
+        "master_vol_set",
         "master_mute",
         "app_vol",
+        "app_vol_set",
         "app_mute",
         "app_pin",
         "macro_run",
@@ -80,6 +83,7 @@ class CompanionService:
         enable_cardputer: bool = True,
         vol_step: int = DEFAULT_VOL_STEP,
         enable_mouse_bridge: bool = False,
+        disable_pocket_remote: bool = False,
     ) -> None:
         if config_dir is None:
             config_dir = Path(__file__).resolve().parents[2] / "config"
@@ -111,6 +115,11 @@ class CompanionService:
             auth_manager=self._auth,
             config=MouseBridgeConfig.load(config_dir, force_enable=enable_mouse_bridge),
         )
+        self._pocket_remote = PocketRemoteServer(
+            auth_manager=self._auth,
+            config=PocketRemoteConfig.load(config_dir, force_disable=disable_pocket_remote),
+            is_mouse_bridge_captured=lambda: self._mouse_bridge.is_captured,
+        )
         self._http_server: Optional[RemoteDisplayServer] = (
             RemoteDisplayServer(
                 self._shared,
@@ -119,6 +128,7 @@ class CompanionService:
                 artwork_provider=self._backend.media.get_artwork,
                 auth_manager=self._auth,
                 mouse_bridge_stats_provider=self._mouse_bridge.get_stats,
+                pocket_remote_stats_provider=self._pocket_remote.get_stats,
             )
             if enable_remote_display
             else None
@@ -258,6 +268,18 @@ class CompanionService:
                 self._state_push_event.set()
                 return (True, f"VOL {vol}%" if not mute else "MUTED", 200)
 
+            if action == "master_vol_set":
+                level = params.get("level")
+                if not isinstance(level, (int, float)) or isinstance(level, bool):
+                    return (False, "INVALID LEVEL", 400)
+                lvl = int(round(level))
+                if lvl < 0 or lvl > 100:
+                    return (False, "LEVEL OUT OF RANGE", 400)
+                self._backend.audio.set_master_volume(lvl)
+                vol, mute = self._poll_master_audio()
+                self._state_push_event.set()
+                return (True, f"VOL {vol}%" if not mute else "MUTED", 200)
+
             if action == "master_mute":
                 self._backend.audio.toggle_master_mute()
                 vol, mute = self._poll_master_audio()
@@ -275,6 +297,21 @@ class CompanionService:
                 if d == 0 or d < -25 or d > 25:
                     return (False, "DELTA OUT OF RANGE", 400)
                 self._backend.audio.adjust_app_volume(app_id.strip(), d)
+                self._poll_apps_audio()
+                self._state_push_event.set()
+                return (True, "APP VOL OK", 200)
+
+            if action == "app_vol_set":
+                app_id = params.get("id")
+                level = params.get("level")
+                if not isinstance(app_id, str) or not app_id.strip() or len(app_id) > 64:
+                    return (False, "INVALID APP ID", 400)
+                if not isinstance(level, (int, float)) or isinstance(level, bool):
+                    return (False, "INVALID LEVEL", 400)
+                lvl = int(round(level))
+                if lvl < 0 or lvl > 100:
+                    return (False, "LEVEL OUT OF RANGE", 400)
+                self._backend.audio.set_app_volume(app_id.strip(), lvl)
                 self._poll_apps_audio()
                 self._state_push_event.set()
                 return (True, "APP VOL OK", 200)
@@ -553,6 +590,10 @@ class CompanionService:
         if self._mouse_bridge.enabled:
             self._mouse_bridge.start()
 
+        # Start Pocket Remote TCP server (still requires per-device remote_input authorization)
+        if self._pocket_remote.enabled:
+            self._pocket_remote.start()
+
         # Start independent telemetry & media collectors asynchronously
         self._telemetry_thread = threading.Thread(
             target=self._telemetry_worker, name="carddeck-telemetry", daemon=True
@@ -650,6 +691,7 @@ class CompanionService:
         finally:
             self._stop_event.set()
             self._media_wake.set()
+            self._pocket_remote.stop()
             self._mouse_bridge.stop()
             if self._http_server is not None:
                 self._http_server.stop()

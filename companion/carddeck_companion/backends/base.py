@@ -236,6 +236,24 @@ class AudioBackend(ABC):
     def toggle_app_pin(self, app_id: str) -> bool:
         """Pin or unpin app_id as a favorite."""
 
+    def set_master_volume(self, level: int) -> None:
+        """Set absolute master volume (0..100). Fallback uses relative delta."""
+        cur, _ = self.get_master_state()
+        if cur >= 0:
+            target = max(0, min(100, int(level)))
+            if target != cur:
+                self.adjust_master_volume(target - cur)
+
+    def set_app_volume(self, app_id: str, level: int) -> None:
+        """Set absolute app volume (0..100). Fallback computes relative delta."""
+        target = max(0, min(100, int(level)))
+        for app in self.list_apps():
+            if str(app.get("id", "")).lower() == app_id.strip().lower():
+                cur = int(app.get("vol", target))
+                if target != cur:
+                    self.adjust_app_volume(app_id, target - cur)
+                return
+
 
 class MediaBackend(ABC):
     """Now Playing metadata and direct OS media transport contract (SMTC on Windows, MPRIS on Linux)."""
@@ -325,6 +343,37 @@ class MouseCaptureBackend(ABC):
 
     def stop(self) -> None:
         """Release any capture and stop listeners."""
+
+
+class RemoteInputBackend(ABC):
+    """Platform-specific synthetic mouse/keyboard input contract for CardDeck Pocket Remote."""
+
+    @property
+    def available(self) -> bool:
+        return False
+
+    def move_relative(self, dx: int, dy: int) -> bool:
+        return False
+
+    def mouse_button(self, button: str, down: bool) -> bool:
+        return False
+
+    def mouse_click(self, button: str) -> bool:
+        ok1 = self.mouse_button(button, True)
+        ok2 = self.mouse_button(button, False)
+        return ok1 and ok2
+
+    def scroll(self, dx: int, dy: int) -> bool:
+        return False
+
+    def send_text(self, text: str) -> bool:
+        return False
+
+    def send_key(self, key_name: str, down: Optional[bool] = None) -> bool:
+        return False
+
+    def release_all(self) -> None:
+        """Release any held synthetic mouse buttons or keyboard modifiers."""
 
 
 class PlatformBackend(ABC):

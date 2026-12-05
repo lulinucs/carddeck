@@ -26,6 +26,8 @@ from ..base import MouseCaptureBackend
 logger = logging.getLogger("carddeck.windows.mouse")
 
 _WH_MOUSE_LL = 14
+_LLMHF_INJECTED = 0x00000001
+_CARDDECK_POCKET_EXTRA_INFO = 0x4344504B  # 'CDPK' synthetic Pocket Remote marker
 _WM_MOUSEMOVE = 0x0200
 _WM_LBUTTONDOWN = 0x0201
 _WM_LBUTTONUP = 0x0202
@@ -309,8 +311,11 @@ class WindowsMouseCaptureBackend(MouseCaptureBackend):
 
     def _mouse_hook_proc(self, ncode: int, wparam: int, lparam: int) -> int:
         if ncode >= 0 and self._captured:
+            info = ctypes.cast(lparam, ctypes.POINTER(_MSLLHOOKSTRUCT)).contents
+            # Anti-loop guard: never treat Pocket Remote synthetic SendInput events as physical mouse input
+            if (info.flags & _LLMHF_INJECTED) or info.dwExtraInfo == _CARDDECK_POCKET_EXTRA_INFO:
+                return self._user32.CallNextHookEx(self._hook_handle, ncode, wparam, lparam)
             if wparam == _WM_MOUSEMOVE:
-                info = ctypes.cast(lparam, ctypes.POINTER(_MSLLHOOKSTRUCT)).contents
                 dx = int(info.pt.x - self._anchor_x)
                 dy = int(info.pt.y - self._anchor_y)
                 if (dx != 0 or dy != 0) and self._on_move_delta is not None:

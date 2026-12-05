@@ -118,6 +118,18 @@ class WindowsAudioBackend(AudioBackend):
                 logger.warning("Error setting master volume: %s", exc)
                 self._reset_endpoint()
 
+    def set_master_volume(self, level: int) -> None:
+        with self._lock:
+            ep = self._get_endpoint()
+            if ep is None:
+                return
+            target = max(0, min(100, int(level)))
+            try:
+                ep.SetMasterVolumeLevelScalar(target / 100.0, None)
+            except Exception as exc:
+                logger.warning("Error setting absolute master volume: %s", exc)
+                self._reset_endpoint()
+
     def toggle_master_mute(self) -> None:
         with self._lock:
             _, cur_mute = self.get_master_state()
@@ -218,6 +230,22 @@ class WindowsAudioBackend(AudioBackend):
                     sav.SetMasterVolume(scalar, None)
             except Exception as exc:
                 logger.warning("Error setting volume for %s: %s", target_id, exc)
+
+    def set_app_volume(self, app_id: str, level: int) -> None:
+        target_id = app_id.strip().lower()
+        if not target_id:
+            return
+        with self._lock:
+            matching = [sav for aid, sav in self._iter_sessions() if aid == target_id]
+            if not matching:
+                return
+            try:
+                next_vol = max(0, min(100, int(level)))
+                scalar = next_vol / 100.0
+                for sav in matching:
+                    sav.SetMasterVolume(scalar, None)
+            except Exception as exc:
+                logger.warning("Error setting absolute volume for %s: %s", target_id, exc)
 
     def toggle_app_mute(self, app_id: str) -> None:
         target_id = app_id.strip().lower()

@@ -138,6 +138,7 @@ def main() -> None:
     parser.add_argument("--no-ble", "--disable-bluetooth", dest="no_ble", action="store_true", help="Completely disable Bluetooth GATT transport")
     parser.add_argument("--no-cardputer", action="store_true", help="Run purely for Remote Display without USB/BLE Cardputer transport")
     parser.add_argument("--enable-mouse-bridge", action="store_true", help="Enable optional Mouse Bridge (default: disabled unless enabled in config/mouse_bridge.json)")
+    parser.add_argument("--disable-pocket-remote", action="store_true", help="Disable Pocket Remote touchpad/keyboard input server globally")
     parser.add_argument("--log-file", default="", help="Path to rotating log file (default: per-user CardDeck logs dir)")
     parser.add_argument("--no-log-file", action="store_true", help="Disable file logging")
     parser.add_argument("--allow-multiple", action="store_true", help="Bypass single-instance lock (for isolated tests)")
@@ -169,6 +170,7 @@ def main() -> None:
             enable_cardputer=not args.no_cardputer,
             vol_step=args.vol_step,
             enable_mouse_bridge=args.enable_mouse_bridge,
+            disable_pocket_remote=args.disable_pocket_remote,
         )
         service.run()
     finally:

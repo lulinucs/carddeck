@@ -1,5 +1,22 @@
 # Changelog — CardDeck
 
+## [0.8.0] — 2026-12-05 (CardDeck Pocket, Multi-Dispositivo Seguro e Pocket Remote)
+
+### Ecossistema Multi-Dispositivo e Segurança Individual
+- **Registro individual de dispositivos (`devices.py` / `config/devices.local.json`):** cada smartphone/dispositivo recebe `device_id`, token individual (hash SHA-256 em disco), cookie `HttpOnly` individual, preferências independentes (`theme`, `accent`, `sensitivity`, `orientation`, `immersive`, `keep_screen_on`) e permissões granulares (`control`, `remote_input`), mantendo 100% de retrocompatibilidade com o Genesis GT-1440 (`studio-legacy`).
+- **Pareamento seguro e revogação (`companion/devices.ps1`):** pareamento via PIN temporário de 6 dígitos (uso único, TTL 180 s, anti-brute-force) ou provisionamento local USB ADB (`pocket/provision_pocket.ps1`), com administração restrita exclusivamente a `127.0.0.1` e revogação instantânea (invalida HTTP e derruba Pocket Remote na hora).
+- **Volume absoluto (`master_vol_set` / `app_vol_set`):** suporte a sliders contínuos coalescidos no Pocket mantendo os comandos relativos do Studio e Cardputer.
+
+### Pocket Remote — Touchpad Virtual e Teclado Remoto (`Smartphone → PC`)
+- **Canal TCP LAN-only dedicado (`:47324`, `TCP_NODELAY`):** autenticação individual + exigência explícita de `remote_input=true` + flag global `config/pocket_remote.json` + proteção contra replay por sequência monotônica + rate limit + heartbeat (`4 s`) + `release_all()` automático em desconexão/pausa/revogação.
+- **Injeção nativa Windows (`backends/windows/remote_input.py`):** `user32.SendInput` puro via `ctypes` com suporte a movimento relativo, cliques esq/dir, arraste, scroll 2 dedos + faixa lateral, texto Unicode PT-BR (`KEYEVENTF_UNICODE`, zero logging do texto digitado) e barra de teclas especiais/modificadores (`Esc`, `Tab`, `Enter`, `Bksp`, `Del`, setas, `Ctrl`/`Alt`/`Shift`).
+- **Arbitragem anti-loop com Mouse Bridge:** eventos `SendInput` marcados com `dwExtraInfo = 0x4344504B` (ignorados pelo hook `WH_MOUSE_LL`), bloqueio mútuo enquanto o mouse físico está capturado para o Genesis (`BUSY`), e lock de controlador único entre múltiplos celulares.
+
+### Aplicativo Android Convencional `CardDeckPocket.apk` (`32,5 KB`) & UI Mobile-First (`/pocket`)
+- **APK Java puro compartilhando `ServerDiscovery.java`:** zero dependências externas, `minSdk=21`, `targetSdk=34`, assinado v1+v2+v3, edge-to-edge (`WindowInsets`) e `RECEIVER_NOT_EXPORTED` para Android 13–17 — validado ao vivo no **Motorola Edge 60 Fusion (Android 17 / API 37)** (`83,4 MB` PSS, zero alterações no launcher/sistema pessoal) e preparado para o **Samsung Galaxy M20** (pendente de teste físico).
+- **Interface mobile-first (`/pocket`, `88,5 KB`):** navegação inferior ergonômica, suporte retrato + paisagem, Overview rápido, Media Player vertical, Audio Mixer com sliders coalescidos, Macros Stream Deck, System Monitor e aba Remote (Touchpad + Teclado).
+- **Testes e desempenho:** **24/24 testes passando** (`tests/test_pocket.py` adicionado), CPU do Companion em **`0,52%`** (`75,3 MB` RAM).
+
 ## [0.7.1] — 2026-12-05 (Controle de Brilho Real e Medidor de Bateria do Tablet)
 
 ### Energia e Backlight do Tablet (`CardDeckDisplay.apk` `v0.7.1`, `28,4 KB`, `31,9 MB` RAM PSS)

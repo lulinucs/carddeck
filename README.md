@@ -2,12 +2,19 @@
 
 Plataforma **multiplataforma (Windows validado; arquitetura Linux / Pop!_OS 24.04 preparada)** de controle e monitoramento do computador com identidade retrô CRT / LCD industrial.
 
-- **Fluxo principal (`v0.6.0`):** `PC ↔ Companion ↔ Tablet Genesis (1280 × 800, Android 4.2.2)` — operação 100% independente, rápida e autônoma, sem depender de Bluetooth nem do Cardputer.
-- **Periférico opcional e independente:** `M5Stack Cardputer (ESP32-S3)` com firmware único agnóstico de SO (`USB HID/CDC` e `BLE HID/GATT`).
+- **Ecossistema modular (`v0.8.0`):**
+  - **CardDeck Companion:** backend central único no computador (HTTP `:47321`, UDP `:47322`, Mouse Bridge `:47323`, Pocket Remote `:47324`).
+  - **CardDeck Studio (`/`):** painel estacionário no tablet `Genesis GT-1440 (1280 × 800, Android 4.2.2)` com `CardDeckDisplay.apk` (`28,4 KB`, `minSdk=17`).
+  - **CardDeck Pocket (`/pocket`):** controle remoto portátil para smartphones Android (`CardDeckPocket.apk`, `32,5 KB`, `minSdk=21`, `targetSdk=34`, aplicativo convencional não-intrusivo) com Touchpad Virtual + Teclado Remoto nativo via `SendInput`.
+  - **CardDeck Physical:** periférico físico opcional `M5Stack Cardputer (ESP32-S3)` com firmware único agnóstico de SO (`USB HID/CDC` e `BLE HID/GATT`).
 
-## Estado Atual — Visual Evolution `v0.7.0`
+## Estado Atual — Ecossistema Multi-Dispositivo & CardDeck Pocket `v0.8.0`
 
-- **Companion permanente em segundo plano (Windows):** serviço silencioso (`pythonw.exe`) na sessão do usuário via Agendador de Tarefas ([companion/manage.ps1](companion/manage.ps1)), com inicialização automática no login, reinicialização automática em falhas, instância única (`CreateMutexW` / `flock`), logs rotativos (`1 MB × 3`) e CPU média de **`0,70%`**.
+- **CardDeck Pocket (`v0.8.0` — validado no Motorola Edge 60 Fusion, Android 17 / API 37; preparado para Galaxy M20):**
+  - Aplicativo Android convencional em **Java puro sem dependências externas** ([pocket/android-pocket/](pocket/android-pocket/), **`32,5 KB`**, reutilizando diretamente `ServerDiscovery.java`), sem alterar launcher, boot ou configurações globais do smartphone.
+  - Interface mobile-first (`/pocket`, bundle de **`88,5 KB`**) com navegação inferior, uso com uma mão, suporte retrato e paisagem (suporte de mesa), **Overview**, **Media** (capas + timeline seekable), **Mixer** (sliders coalescidos + toque), **Macros** (Stream Deck portátil com confirmação), **System** (mesmo cache de telemetria) e **Pocket Remote** (touchpad virtual + teclado remoto Unicode PT-BR via `SendInput` em TCP `:47324` com arbitragem anti-loop frente ao Mouse Bridge).
+  - Registro individual multi-dispositivo ([companion/devices.ps1](companion/devices.ps1)): tokens individuais com hash SHA-256, pareamento por PIN de 6 dígitos (ou USB ADB via [pocket/provision_pocket.ps1](pocket/provision_pocket.ps1)), permissão explícita `remote_input`, preferências independentes por aparelho e revogação instantânea — preservando 100% de retrocompatibilidade com o Genesis GT-1440. Detalhes em [docs/CARDDECK_POCKET.md](docs/CARDDECK_POCKET.md).
+- **Companion permanente em segundo plano (Windows):** serviço silencioso (`pythonw.exe`) na sessão do usuário via Agendador de Tarefas ([companion/manage.ps1](companion/manage.ps1)), com inicialização automática no login, reinicialização automática em falhas, instância única (`CreateMutexW` / `flock`), logs rotativos (`1 MB × 3`) e CPU média de **`0,52%`** (`75,3 MB` RAM).
 - **Auditoria e otimização de desempenho (antes vs. depois no Windows):**
   - CPU do companion em execução: **`21,93%` → `0,70%`** (**31× menos CPU**).
   - Coleta de processos: **`1.973 ms` → `11,1 ms`** (`NtQuerySystemInformation` — **178× mais rápido**).
@@ -84,9 +91,11 @@ Detalhes de segurança, descoberta UDP, IP dinâmico e benchmarks em [docs/REMOT
 CardDeck/
 ├── companion/                  # Serviço Companion multiplataforma + gerenciadores permanentes
 │   ├── manage.ps1              # Instalação/gerenciamento Windows (Task Scheduler + pythonw.exe)
+│   ├── devices.ps1             # Pareamento PIN, permissões remote_input e revogação de dispositivos
 │   ├── linux/                  # systemd --user + manage.sh (preparado para Linux)
-│   └── carddeck_companion/     # Serviços, protocolo v1, HTTP autenticado, UI web ES5 e backends
-├── tablet/                     # Scripts ADB e código-fonte do APK quiosque (minSdk=17, 20 KB)
+│   └── carddeck_companion/     # Serviços, registro multi-dispositivo, HTTP, Pocket Remote, UI Studio & Pocket
+├── tablet/                     # Scripts ADB e código-fonte do APK quiosque Studio (minSdk=17, 28,4 KB)
+├── pocket/                     # Scripts ADB não-intrusivos e APK convencional Pocket (minSdk=21, 32,5 KB)
 ├── firmware/                   # Firmware único agnóstico de SO para M5Stack Cardputer (v0.6.0)
 ├── config/                     # macros.json, favoritos e preferências locais preservadas
 ├── docs/                       # ARCHITECTURE.md, PROTOCOL.md, REMOTE_DISPLAY.md, BACKUP_RESTORE.md

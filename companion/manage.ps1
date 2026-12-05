@@ -165,9 +165,11 @@ function Configure-LanFirewall {
     $tcpRule = "CardDeck Remote Display HTTP (LAN)"
     $udpRule = "CardDeck Remote Display UDP Discovery (LAN)"
     $mbRule  = "CardDeck Mouse Bridge TCP (LAN)"
+    $prRule  = "CardDeck Pocket Remote TCP (LAN)"
     Remove-NetFirewallRule -DisplayName $tcpRule -ErrorAction SilentlyContinue
     Remove-NetFirewallRule -DisplayName $udpRule -ErrorAction SilentlyContinue
     Remove-NetFirewallRule -DisplayName $mbRule  -ErrorAction SilentlyContinue
+    Remove-NetFirewallRule -DisplayName $prRule  -ErrorAction SilentlyContinue
 
     New-NetFirewallRule `
         -DisplayName $tcpRule `
@@ -199,7 +201,17 @@ function Configure-LanFirewall {
         -Profile Private `
         -Program $PythonWExe | Out-Null
 
-    Write-Host "Scoped LAN-only (LocalSubnet, Private profile) firewall rules installed for TCP $HttpPort, UDP 47322, and TCP 47323." -ForegroundColor Green
+    New-NetFirewallRule `
+        -DisplayName $prRule `
+        -Direction Inbound `
+        -Action Allow `
+        -Protocol TCP `
+        -LocalPort 47324 `
+        -RemoteAddress LocalSubnet `
+        -Profile Private `
+        -Program $PythonWExe | Out-Null
+
+    Write-Host "Scoped LAN-only (LocalSubnet, Private profile) firewall rules installed for TCP $HttpPort, UDP 47322, TCP 47323, and TCP 47324." -ForegroundColor Green
 }
 
 switch ($Action) {

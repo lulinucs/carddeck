@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0D1117">
+  <title>CardDeck Pocket</title>
+  <link rel="stylesheet" href="/pocket/style.css">
+</head>
+<body class="theme-dark accent-amber">
+  <div id="app" class="app-shell">
+
+    <!-- Compact Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-mark">
+          <span class="brand-dot"></span>
+          <span class="brand-title">POCKET</span>
+        </span>
+        <span id="hdr-clock" class="hdr-clock">--:--</span>
+      </div>
+      <div class="topbar-right">
+        <span id="hdr-status" class="pill pill-warn">SYNC</span>
+        <button id="btn-settings" class="icon-btn" type="button" aria-label="Configurações">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Pairing Banner (visible only when not authenticated) -->
+    <section id="pair-banner" class="pair-banner hidden">
+      <div class="pair-head">
+        <strong>Pareamento necessário</strong>
+        <span class="pair-sub">Gere um PIN no PC com <code>.\companion\devices.ps1 pair -AllowRemote</code></span>
+      </div>
+      <div class="pair-form">
+        <input id="pair-pin-input" type="tel" inputmode="numeric" maxlength="6" placeholder="PIN 6 dígitos" autocomplete="off">
+        <button id="btn-pair-submit" class="btn-primary" type="button">Parear</button>
+      </div>
+      <div id="pair-error" class="pair-error hidden"></div>
+    </section>
+
+    <!-- Toast Feedback -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Main Scrollable Content Area -->
+    <main class="main-content">
+
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="ov-grid">
+          <!-- Compact Now Playing Card -->
+          <div class="card media-mini-card">
+            <div class="media-mini-top" id="ov-media-open">
+              <div class="art-box art-sm">
+                <img id="ov-art-img" class="art-img hidden" alt="">
+                <div id="ov-art-fallback" class="art-fallback">
+                  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle>
+                  </svg>
+                </div>
+              </div>
+              <div class="media-mini-meta">
+                <div class="media-app-row">
+                  <span id="ov-media-app" class="eyebrow">MEDIA</span>
+                  <span id="ov-media-state" class="badge-mini">IDLE</span>
+                </div>
+                <div id="ov-media-title" class="media-title">Nenhuma mídia ativa</div>
+                <div id="ov-media-artist" class="media-sub">Reproduza algo no computador</div>
+              </div>
+            </div>
+            <div class="mini-progress-wrap">
+              <div class="progress-track progress-thin"><div id="ov-prog-fill" class="progress-fill"></div></div>
+              <div class="mini-time-row">
+                <span id="ov-time-cur">--:--</span>
+                <span id="ov-time-dur">--:--</span>
+              </div>
+            </div>
+            <div class="transport-row">
+              <button class="ctrl-btn" data-action="media_prev" type="button" aria-label="Anterior">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+              </button>
+              <button id="ov-play-btn" class="ctrl-btn ctrl-btn-accent" data-action="media_play_pause" type="button" aria-label="Play/Pause">
+                <svg id="ov-play-ico" viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </button>
+              <button class="ctrl-btn" data-action="media_next" type="button" aria-label="Próxima">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M16 6h2v12h-2zm-10 12 8.5-6L6 6z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Master Volume Quick Control -->
+          <div class="card vol-card">
+            <div class="card-row-head">
+              <span class="eyebrow">VOLUME GERAL</span>
+              <span id="ov-vol-val" class="mono-val">--%</span>
+            </div>
+            <div class="slider-row">
+              <button id="ov-mute-btn" class="chip-btn" data-action="master_mute" type="button">MUTE</button>
+              <input id="ov-vol-slider" class="vol-slider" type="range" min="0" max="100" step="1" value="50" aria-label="Volume geral">
+              <button class="chip-btn chip-sm" data-action="master_vol" data-delta="-5" type="button">-5</button>
+              <button class="chip-btn chip-sm" data-action="master_vol" data-delta="5" type="button">+5</button>
+            </div>
+          </div>
+
+          <!-- Quick Favorite Macros -->
+          <div class="card">
+            <div class="card-row-head">
+              <span class="eyebrow">AÇÕES RÁPIDAS</span>
+              <button class="link-btn" data-goto="macros" type="button">Todas ›</button>
+            </div>
+            <div id="ov-macros-grid" class="macros-grid macros-grid-compact"></div>
+          </div>
+
+          <!-- Essential PC Vitals + Quick Remote Jump -->
+          <div class="card vitals-card">
+            <div class="card-row-head">
+              <span class="eyebrow">COMPUTADOR</span>
+              <button class="link-btn" data-goto="system" type="button">Detalhes ›</button>
+            </div>
+            <div class="vitals-strip" id="ov-vitals-open">
+              <div class="vital-pill"><span class="vital-k">CPU</span><strong id="ov-cpu">--%</strong></div>
+              <div class="vital-pill"><span class="vital-k">GPU</span><strong id="ov-gpu">--%</strong></div>
+              <div class="vital-pill"><span class="vital-k">RAM</span><strong id="ov-ram">--%</strong></div>
+              <div class="vital-pill"><span class="vital-k">DISCO</span><strong id="ov-disk">--%</strong></div>
+            </div>
+            <button class="remote-launch-btn" data-goto="remote" type="button">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="4" y="3" width="16" height="18" rx="3"></rect>
+                <line x1="4" y1="15" x2="20" y2="15"></line>
+                <line x1="12" y1="15" x2="12" y2="21"></line>
+              </svg>
+              <span>Abrir Touchpad &amp; Teclado Remoto</span>
+              <span class="arrow-r">›</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: MEDIA PLAYER -->
+      <section id="tab-media" class="tab-panel">
+        <div class="media-full">
+          <div class="media-full-art-col">
+            <div class="art-box art-lg">
+              <img id="med-art-img" class="art-img hidden" alt="">
+              <div id="med-art-fallback" class="art-fallback">
+                <svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div class="media-full-ctrl-col">
+            <div class="media-full-info">
+              <div class="media-app-row">
+                <span id="med-app" class="eyebrow">PLAYER</span>
+                <span id="med-state" class="badge-mini">IDLE</span>
+              </div>
+              <h1 id="med-title" class="med-title-lg">Nenhuma mídia ativa</h1>
+              <div id="med-artist" class="med-artist-lg">Aguardando reprodução</div>
+              <div id="med-album" class="med-album-lg"></div>
+            </div>
+
+            <div class="seek-block">
+              <div id="med-seek-track" class="seek-track" role="slider" aria-label="Progresso da música">
+                <div id="med-seek-fill" class="seek-fill"></div>
+                <div id="med-seek-thumb" class="seek-thumb"></div>
+              </div>
+              <div class="mini-time-row">
+                <span id="med-time-cur">--:--</span>
+                <span id="med-seek-hint" class="seek-hint"></span>
+                <span id="med-time-dur">--:--</span>
+              </div>
+            </div>
+
+            <div class="transport-row transport-lg">
+              <button class="ctrl-btn ctrl-btn-lg" data-action="media_prev" type="button" aria-label="Anterior">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+              </button>
+              <button id="med-play-btn" class="ctrl-btn ctrl-btn-xl ctrl-btn-accent" data-action="media_play_pause" type="button" aria-label="Play/Pause">
+                <svg id="med-play-ico" viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </button>
+              <button class="ctrl-btn ctrl-btn-lg" data-action="media_next" type="button" aria-label="Próxima">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M16 6h2v12h-2zm-10 12 8.5-6L6 6z"/></svg>
+              </button>
+            </div>
+
+            <div class="card vol-card">
+              <div class="card-row-head">
+                <span class="eyebrow">VOLUME</span>
+                <span id="med-vol-val" class="mono-val">--%</span>
+              </div>
+              <div class="slider-row">
+                <button id="med-mute-btn" class="chip-btn" data-action="master_mute" type="button">MUTE</button>
+                <input id="med-vol-slider" class="vol-slider" type="range" min="0" max="100" step="1" value="50" aria-label="Volume mídia">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: AUDIO MIXER -->
+      <section id="tab-mixer" class="tab-panel">
+        <div class="card mixer-master-card">
+          <div class="mixer-head">
+            <div class="mixer-title-wrap">
+              <span class="app-mono app-mono-accent">PC</span>
+              <div>
+                <div class="mixer-name">Master Output</div>
+                <div class="mixer-sub">Volume geral do sistema</div>
+              </div>
+            </div>
+            <span id="mix-master-val" class="mono-val mono-lg">--%</span>
+          </div>
+          <div class="slider-row">
+            <button id="mix-master-mute" class="chip-btn" data-action="master_mute" type="button">MUTE</button>
+            <input id="mix-master-slider" class="vol-slider" type="range" min="0" max="100" step="1" value="50" aria-label="Volume master">
+            <button class="chip-btn chip-sm" data-action="master_vol" data-delta="-5" type="button">-5</button>
+            <button class="chip-btn chip-sm" data-action="master_vol" data-delta="5" type="button">+5</button>
+          </div>
+        </div>
+
+        <div class="section-label">APLICATIVOS ATIVOS</div>
+        <div id="mix-apps-list" class="mixer-list"></div>
+      </section>
+
+      <!-- TAB 4: MACROS (STREAM DECK) -->
+      <section id="tab-macros" class="tab-panel">
+        <div id="macro-page-tabs" class="page-tabs"></div>
+        <div id="macros-full-grid" class="macros-grid macros-grid-full"></div>
+      </section>
+
+      <!-- TAB 5: SYSTEM MONITOR -->
+      <section id="tab-system" class="tab-panel">
+        <div class="sys-cards-grid">
+          <div class="card sys-card">
+            <div class="card-row-head"><span class="eyebrow">CPU</span><span id="sys-cpu-temp" class="sys-extra">--</span></div>
+            <div id="sys-cpu-val" class="sys-big">--%</div>
+            <div class="progress-track"><div id="sys-cpu-bar" class="progress-fill"></div></div>
+          </div>
+          <div class="card sys-card">
+            <div class="card-row-head"><span class="eyebrow">GPU</span><span id="sys-gpu-temp" class="sys-extra">--</span></div>
+            <div id="sys-gpu-val" class="sys-big">--%</div>
+            <div class="progress-track"><div id="sys-gpu-bar" class="progress-fill"></div></div>
+          </div>
+          <div class="card sys-card">
+            <div class="card-row-head"><span class="eyebrow">MEMÓRIA RAM</span><span id="sys-ram-detail" class="sys-extra">--</span></div>
+            <div id="sys-ram-val" class="sys-big">--%</div>
+            <div class="progress-track"><div id="sys-ram-bar" class="progress-fill"></div></div>
+          </div>
+          <div class="card sys-card">
+            <div class="card-row-head"><span class="eyebrow">ARMAZENAMENTO</span><span id="sys-disk-detail" class="sys-extra">--</span></div>
+            <div id="sys-disk-val" class="sys-big">--%</div>
+            <div class="progress-track"><div id="sys-disk-bar" class="progress-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="card sys-meta-card">
+          <div class="sys-meta-item"><span class="eyebrow">REDE RX</span><strong id="sys-rx" class="mono-val">--</strong></div>
+          <div class="sys-meta-item"><span class="eyebrow">REDE TX</span><strong id="sys-tx" class="mono-val">--</strong></div>
+          <div class="sys-meta-item"><span class="eyebrow">UPTIME</span><strong id="sys-up" class="mono-val">--</strong></div>
+        </div>
+
+        <div class="card">
+          <div class="card-row-head">
+            <span class="eyebrow">TOP PROCESSOS</span>
+            <span id="sys-host-label" class="sys-extra">--</span>
+          </div>
+          <div id="sys-procs-list" class="procs-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 6: POCKET REMOTE (TOUCHPAD + KEYBOARD) -->
+      <section id="tab-remote" class="tab-panel tab-remote">
+        <div class="remote-bar">
+          <div class="remote-status-wrap">
+            <span id="rem-status-pill" class="pill pill-warn">OFFLINE</span>
+            <span id="rem-status-detail" class="remote-detail">Touchpad remoto</span>
+          </div>
+          <div class="remote-bar-actions">
+            <button id="btn-rem-kbd" class="chip-btn" type="button">Teclado</button>
+            <button id="btn-rem-sens" class="chip-btn" type="button">1.4x</button>
+          </div>
+        </div>
+
+        <!-- Permission notice when remote_input is not authorized yet -->
+        <div id="rem-denied-box" class="card remote-denied hidden">
+          <strong>Permissão explícita necessária</strong>
+          <p>Por segurança, o controle de mouse e teclado exige autorização individual no computador.</p>
+          <code id="rem-auth-cmd">.\companion\devices.ps1 allow-remote -DeviceId ...</code>
+          <button id="btn-rem-retry" class="btn-primary" type="button">Tentar conectar</button>
+        </div>
+
+        <!-- Remote Keyboard Drawer (opt-in, never logs typed text) -->
+        <div id="rem-kbd-drawer" class="card kbd-drawer hidden">
+          <div class="kbd-input-row">
+            <input id="rem-text-input" type="text" placeholder="Digite aqui para enviar ao PC..." autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false">
+            <button id="btn-rem-send-enter" class="chip-btn chip-accent" type="button">Enter</button>
+          </div>
+          <div class="kbd-keys-row">
+            <button class="key-btn" data-key="escape" type="button">Esc</button>
+            <button class="key-btn" data-key="tab" type="button">Tab</button>
+            <button class="key-btn" data-key="backspace" type="button">Bksp</button>
+            <button class="key-btn" data-key="delete" type="button">Del</button>
+            <button class="key-btn key-mod" data-mod="ctrl" type="button">Ctrl</button>
+            <button class="key-btn key-mod" data-mod="alt" type="button">Alt</button>
+            <button class="key-btn key-mod" data-mod="shift" type="button">Shift</button>
+          </div>
+          <div class="kbd-keys-row">
+            <button class="key-btn" data-key="home" type="button">Home</button>
+            <button class="key-btn" data-key="left" type="button">←</button>
+            <button class="key-btn" data-key="up" type="button">↑</button>
+            <button class="key-btn" data-key="down" type="button">↓</button>
+            <button class="key-btn" data-key="right" type="button">→</button>
+            <button class="key-btn" data-key="end" type="button">End</button>
+          </div>
+        </div>
+
+        <!-- Touchpad Surface + Dedicated One-Hand Scroll Strip -->
+        <div class="touchpad-stage">
+          <div id="touchpad-area" class="touchpad-area">
+            <div class="touchpad-hint">
+              <div class="tp-hint-title">TOUCHPAD</div>
+              <div class="tp-hint-sub">1 dedo move / toca = clique • 2 dedos = scroll / clique dir • duplo toque = arrastar</div>
+            </div>
+          </div>
+          <div id="scroll-strip" class="scroll-strip" aria-label="Scroll vertical">
+            <span>▲</span>
+            <span class="scroll-label">SCR</span>
+            <span>▼</span>
+          </div>
+        </div>
+
+        <!-- Mouse Buttons -->
+        <div class="mouse-btns-row">
+          <button id="btn-mouse-left" class="mouse-btn" type="button">Esquerdo</button>
+          <button id="btn-mouse-drag" class="mouse-btn mouse-btn-mid" type="button">Arrastar</button>
+          <button id="btn-mouse-right" class="mouse-btn" type="button">Direito</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Thumb-Friendly Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <button class="nav-item active" data-tab="overview" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Início</span>
+      </button>
+      <button class="nav-item" data-tab="media" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none"/></svg>
+        <span>Mídia</span>
+      </button>
+      <button class="nav-item" data-tab="mixer" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span>Mixer</span>
+      </button>
+      <button class="nav-item" data-tab="macros" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span>Macros</span>
+      </button>
+      <button class="nav-item" data-tab="system" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Sistema</span>
+      </button>
+      <button class="nav-item" data-tab="remote" type="button">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="12" y1="15" x2="12" y2="21"/></svg>
+        <span>Remote</span>
+      </button>
+    </nav>
+
+    <!-- Settings & Device Sheet Modal -->
+    <div id="modal-settings" class="modal-backdrop hidden">
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <strong>CardDeck Pocket</strong>
+          <button id="btn-settings-close" class="chip-btn" type="button">Fechar</button>
+        </div>
+        <div class="modal-body">
+          <div class="set-group">
+            <div class="eyebrow">TEMA &amp; COR DE DESTAQUE</div>
+            <div class="seg-row" id="set-theme-row">
+              <button class="seg-btn" data-theme="dark" type="button">Dark</button>
+              <button class="seg-btn" data-theme="light" type="button">Light</button>
+              <button class="seg-btn" data-theme="retro" type="button">Retro</button>
+            </div>
+            <div class="seg-row" id="set-accent-row">
+              <button class="seg-btn" data-accent="amber" type="button">Amber</button>
+              <button class="seg-btn" data-accent="mint" type="button">Mint</button>
+              <button class="seg-btn" data-accent="red" type="button">Red</button>
+              <button class="seg-btn" data-accent="blue" type="button">Blue</button>
+            </div>
+          </div>
+
+          <div class="set-group" id="set-android-group">
+            <div class="eyebrow">TELA DO APLICATIVO (SEM ALTERAR O SISTEMA)</div>
+            <div class="toggle-row">
+              <span>Modo imersivo em tela cheia</span>
+              <button id="btn-opt-immersive" class="chip-btn" type="button">OFF</button>
+            </div>
+            <div class="toggle-row">
+              <span>Manter tela ligada em uso</span>
+              <button id="btn-opt-keep-on" class="chip-btn" type="button">ON</button>
+            </div>
+            <div class="eyebrow" style="margin-top:10px">ORIENTAÇÃO</div>
+            <div class="seg-row" id="set-orient-row">
+              <button class="seg-btn" data-orient="auto" type="button">Auto</button>
+              <button class="seg-btn" data-orient="portrait" type="button">Vertical</button>
+              <button class="seg-btn" data-orient="landscape" type="button">Horizontal</button>
+            </div>
+            <div class="eyebrow" style="margin-top:10px">BRILHO DA JANELA DO APP</div>
+            <div class="seg-row" id="set-bright-row">
+              <button class="seg-btn" data-bright="-1" type="button">Sistema</button>
+              <button class="seg-btn" data-bright="20" type="button">20%</button>
+              <button class="seg-btn" data-bright="50" type="button">50%</button>
+              <button class="seg-btn" data-bright="85" type="button">85%</button>
+            </div>
+            <div id="set-battery-line" class="set-meta"></div>
+          </div>
+
+          <div class="set-group">
+            <div class="eyebrow">ECOSSISTEMA CONECTADO</div>
+            <div id="set-devices-list" class="devices-list"></div>
+          </div>
+
+          <div class="set-group set-footer-actions">
+            <button id="btn-rediscover" class="chip-btn" type="button">Redescobrir PC</button>
+            <button id="btn-unpair" class="chip-btn chip-danger" type="button">Desparear este aparelho</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Macro Confirmation Modal -->
+    <div id="modal-confirm" class="modal-backdrop hidden">
+      <div class="modal-dialog">
+        <div class="modal-head"><strong id="confirm-title">Confirmar ação</strong></div>
+        <p id="confirm-msg" class="confirm-msg"></p>
+        <div class="confirm-actions">
+          <button id="btn-confirm-cancel" class="chip-btn" type="button">Cancelar</button>
+          <button id="btn-confirm-ok" class="btn-danger" type="button">Executar</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <script src="/pocket/app.js"></script>
+</body>
+</html>

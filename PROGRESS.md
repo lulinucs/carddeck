@@ -1,8 +1,13 @@
 # CardDeck — Progresso, Decisões Técnicas e Matriz de Validação
 
-## Estado Atual — Visual Evolution, Multimídia e Gestão de Energia do Tablet (`v0.7.1`)
+## Estado Atual — Ecossistema Multi-Dispositivo & CardDeck Pocket (`v0.8.0`)
 
-- **Versões baseline preservadas:** tags Git `v0.5.0`, `v0.6.0`, `v0.6.1` e `v0.7.0`.
+- **Versões baseline preservadas:** tags Git `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.7.0` e `v0.7.1`.
+- **CardDeck Pocket & Multi-Dispositivo (`v0.8.0`, validado ao vivo no Motorola Edge 60 Fusion — Android 17 / API 37):**
+  - Registro multi-dispositivo individual (`devices.py`, `config/devices.local.json`, `companion/devices.ps1`) com PIN de 6 dígitos / provisionamento USB ADB, preferências independentes por dispositivo, permissão explícita `remote_input` e revogação instantânea — 100% retrocompatível com o Genesis GT-1440 (`studio-legacy`).
+  - **Pocket Remote (`Smartphone → PC`):** canal TCP LAN-only `:47324`, Win32 `SendInput` (`backends/windows/remote_input.py`) para touchpad relativo, cliques, arraste, scroll, texto Unicode PT-BR e teclas especiais, arbitragem anti-loop com o Mouse Bridge (`0x4344504B` + bloqueio `BUSY`), e `release_all()` automático em desconexão/pausa/revogação.
+  - **APK convencional `CardDeckPocket.apk` (`32,5 KB`, `minSdk=21`, `targetSdk=34`, Java puro, reutilizando `ServerDiscovery.java`):** instalado e conectado via Wi-Fi (`192.168.0.53`) no **Motorola Edge 60 Fusion (Android 17 / API 37)** consumindo **`83,4 MB` PSS**, sem alterar launcher (`com.motorola.launcher3` preservado) nem configurações globais; bundle web `/pocket` de **`88,5 KB`**; Companion em **`0,52%` CPU** e **`75,3 MB` RAM**; **24/24 testes unitários e de integração passando**.
+  - **Samsung Galaxy M20:** APK compatível (`minSdk=21`) e fluxo de provisionamento prontos; **validação física pendente** até recarga do aparelho.
 - **Controle de brilho real e medidor de bateria do tablet (`v0.7.1`, validado ao vivo no GT-1440):**
   - APK quiosque `v0.7.1` (`28,4 KB`, **`31,9 MB` RAM PSS**) com `ACTION_BATTERY_CHANGED` (`level`, `AC`/`USB`/`BAT`, `mV`, `°C`), controle físico do backlight via `WindowManager.LayoutParams.screenBrightness` (`5..100%`, persistido em `SharedPreferences`, padrão `40%`) e redução física do backlight para `1%` (`0.01f`) durante `Sleep`.
   - Novo pill de bateria/brilho no header (`#btn-power`) e modal **Tablet Power & Display** (`10%`/`25%`/`40%`/`70%`/`100%`, `-10%`/`+10%`, fonte, mV, °C).
@@ -34,11 +39,12 @@
 
 ## Matriz de Validação (Testes Automatizados vs. Hardware Real vs. Pendentes)
 
-### Testes Automatizados (16/16 passando — `unittest`)
+### Testes Automatizados (24/24 passando — `unittest`)
 - [x] Protocolo NDJSON v1 (`test_protocol.py` — 5/5 OK).
 - [x] Arquitetura de backends Windows/Linux e rejeição de macros não autorizadas (`test_backends.py` — 4/4 OK).
-- [x] API HTTP autenticada, anti-CSRF (`403`), cross-origin (`403`), não autenticado (`401`), cookie `HttpOnly`, ausência de Hermes, persistência de tema, confirmação obrigatória de macros disruptivas, controles OS sem Cardputer e trava de instância única (`test_remote_display.py` — 7/7 OK).
+- [x] API HTTP autenticada, anti-CSRF (`403`), cross-origin (`403`), não autenticado (`401`), cookie `HttpOnly`, ausência de Hermes, persistência de tema, confirmação obrigatória de macros disruptivas, controles OS sem Cardputer, otimização JPEG de capas e trava de instância única (`test_remote_display.py` — 8/8 OK).
 - [x] Mouse Bridge Etapa 1: desativado por padrão, rejeição de token inválido, toggle seguro sem tablet, coalescência de movimentos (`30 Hz`), cliques ordenados, liberação de emergência, perda de foco (`R`) e timeout de heartbeat (`test_mouse_bridge.py` — 4/4 OK).
+- [x] CardDeck Pocket & Multi-Dispositivo: rotas `/pocket` + coexistência com Studio, pareamento PIN uso único, preferências independentes, revogação instantânea HTTP + TCP, proteção contra replay, texto Unicode PT-BR, permissões `remote_input` e arbitragem anti-conflito com Mouse Bridge (`test_pocket.py` — 3/3 OK).
 
 ### Testes Validados no Hardware Real (PC Windows + Genesis GT-1440 + Cardputer)
 - [x] **Mouse Bridge (Etapa 1) ao vivo no GT-1440:** `CardDeckDisplay.apk` `v0.6.1` (`24,4 KB`, **`31,4 MB` RAM PSS**), conexão TCP autenticada `:47323` (`192.168.0.57`, **RTT `16,0 ms`**), atalhos registrados sem conflito (`Ctrl+Alt+G` / `Ctrl+Alt+Esc`) e CPU do companion inalterada (**`0,88%`**). Aguardando validação física de uso do mouse + cliques com o usuário antes da Etapa 2 (travessia automática).
@@ -55,6 +61,8 @@
 - [ ] **Cenário 16 (Reinicialização completa do tablet e do PC + login + suspensão):** validar boot completo do PC (Agendador de Tarefas no login), retorno de suspensão e boot do GT-1440 com `CardDeck Display` selecionado como *Home Launcher* (`Sempre`).
 - [ ] **Cenário 17 e 18 (Persistência do tema após reboot completo e uso prolongado por horas).**
 - [ ] **Gravação do firmware `v0.6.0` no Cardputer** (quando conectar o cabo USB, rodar `pio run -t upload --upload-port COM5` para remover a aba Hermes também no Cardputer e habilitar `Fn+L`).
+- [ ] **Validação interativa no Motorola Edge 60 Fusion (tela desbloqueada):** testar uso real do touchpad virtual, cliques, scroll, teclado remoto PT-BR, orientação horizontal e operação simultânea com o Genesis GT-1440 + Mouse Bridge.
+- [ ] **Validação física no Samsung Galaxy M20:** após recarregar a bateria, instalar `CardDeckPocket.apk` via `.\pocket\provision_pocket.ps1 -Serial <SERIAL> -AllowRemote` e validar compatibilidade real.
 - [ ] **Validação real em Linux (Pop!_OS 24.04):** backend `backends/linux/` + `systemd --user` ainda não testados em hardware Linux.
 
 ## Próximos Passos

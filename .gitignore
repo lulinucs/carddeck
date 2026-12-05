@@ -32,8 +32,9 @@ config/display_prefs.json
 secrets/
 credentials/
 
-# Android Kiosk APK build outputs & local signing keys
+# Android APK build outputs & local signing keys
 tablet/android-kiosk/build/
+pocket/android-pocket/build/
 *.apk
 *.keystore
 

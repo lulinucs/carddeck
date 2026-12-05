@@ -27,6 +27,7 @@ from urllib.parse import urlparse
 
 from . import __version__
 from .backends.base import EMPTY_MEDIA
+from .devices import DeviceRecord, DeviceRegistry, LEGACY_STUDIO_DEVICE_ID
 from .protocol import PROTOCOL_VERSION
 
 logger = logging.getLogger("carddeck.remote")
@@ -101,17 +102,20 @@ def get_local_lan_ips() -> List[str]:
 
 
 class DisplayAuthManager:
-    """Manages provisioned local LAN device token + HttpOnly web sessions + rate limiting.
+    """Manages legacy Studio token + individual per-device registry + HttpOnly sessions + rate limiting.
 
-    Token is persisted locally in config/remote_token.local.json (gitignored) and provisioned
-    onto the Genesis tablet over USB ADB. Never exposed in HTML/JS or /api/static.
+    Backwards compatibility:
+    - config/remote_token.local.json continues to authenticate the Genesis GT-1440 seamlessly
+      (exposed as device_id='studio-legacy').
+    - New devices (CardDeck Pocket smartphones, browsers, additional tablets) receive individual
+      secret tokens hashed in config/devices.local.json with per-device permissions & revocation.
     """
 
     def __init__(self, config_dir: Optional[Path]) -> None:
         self._lock = threading.Lock()
         self._token_path = (config_dir / "remote_token.local.json") if config_dir else None
         self._token = self._load_or_create_token()
-        # Deterministic HMAC-derived HttpOnly session value so provisioned tablets stay
+        # Deterministic HMAC-derived HttpOnly session value so provisioned legacy tablets stay
         # authenticated seamlessly across companion restarts & PC reboots without exposing
         # the raw token or requiring a manual reload.
         self._session_mac = hmac.new(
@@ -119,11 +123,30 @@ class DisplayAuthManager:
             b"carddeck-web-session-v1",
             hashlib.sha256,
         ).hexdigest()
+        self._legacy_device = DeviceRecord(
+            device_id=LEGACY_STUDIO_DEVICE_ID,
+            name="Genesis GT-1440 (Studio)",
+            device_type="tablet",
+            profile="studio",
+            token_hash=hashlib.sha256(self._token.encode("utf-8")).hexdigest(),
+            permissions={"control": True, "remote_input": False},
+            prefs={"theme": "dark", "accent": "amber"},
+            revoked=False,
+            created_at=int(time.time()),
+            last_seen=0,
+            last_ip="",
+            is_legacy=True,
+        )
+        self._registry = DeviceRegistry(config_dir=config_dir, session_secret=self._token)
         self._buckets: Dict[str, Tuple[float, float]] = {}  # client_ip -> (tokens, last_ts)
 
     @property
     def token(self) -> str:
         return self._token
+
+    @property
+    def registry(self) -> DeviceRegistry:
+        return self._registry
 
     def _load_or_create_token(self) -> str:
         if self._token_path is not None:
@@ -148,18 +171,49 @@ class DisplayAuthManager:
                 logger.warning("Could not persist remote auth token (%s): %s", self._token_path, exc)
         return tok
 
-    def verify_token(self, candidate: str) -> bool:
+    def _touch_legacy(self, client_ip: str) -> DeviceRecord:
+        with self._lock:
+            self._legacy_device.last_seen = int(time.time())
+            if client_ip:
+                self._legacy_device.last_ip = client_ip
+            return self._legacy_device
+
+    def authenticate_token(self, candidate: str, client_ip: str = "") -> Optional[DeviceRecord]:
         if not candidate:
-            return False
-        return hmac.compare_digest(candidate.strip(), self._token)
+            return None
+        clean = candidate.strip()
+        if hmac.compare_digest(clean, self._token):
+            return self._touch_legacy(client_ip)
+        return self._registry.authenticate_token(clean, client_ip=client_ip)
+
+    def authenticate_session(self, sid: str, client_ip: str = "") -> Optional[DeviceRecord]:
+        if not sid:
+            return None
+        clean = sid.strip()
+        if hmac.compare_digest(clean, self._session_mac):
+            return self._touch_legacy(client_ip)
+        return self._registry.authenticate_session(clean, client_ip=client_ip)
+
+    def verify_token(self, candidate: str) -> bool:
+        return self.authenticate_token(candidate) is not None
 
     def create_session(self, client_ip: str) -> str:
         return self._session_mac
 
+    def create_session_for_device(self, dev: Optional[DeviceRecord], client_ip: str = "") -> str:
+        if dev is None or dev.is_legacy:
+            return self._session_mac
+        return self._registry.session_mac_for(dev)
+
     def verify_session(self, sid: str) -> bool:
-        if not sid:
-            return False
-        return hmac.compare_digest(sid.strip(), self._session_mac)
+        return self.authenticate_session(sid) is not None
+
+    def list_devices_public(self, include_revoked: bool = False) -> List[Dict[str, Any]]:
+        items = self._registry.list_devices(include_revoked=include_revoked)
+        with self._lock:
+            if self._legacy_device.last_seen > 0:
+                items.insert(0, self._legacy_device.to_public_dict())
+        return items
 
     def check_rate_limit(self, client_ip: str) -> bool:
         now = time.monotonic()
@@ -434,7 +488,12 @@ class SharedDisplayState:
             }
             self._sys_rev += 1
 
-    def get_state_payload(self, mouse_bridge_info: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def get_state_payload(
+        self,
+        mouse_bridge_info: Optional[Dict[str, Any]] = None,
+        pocket_remote_info: Optional[Dict[str, Any]] = None,
+        caller_device: Optional[DeviceRecord] = None,
+    ) -> Dict[str, Any]:
         now_local = datetime.now().astimezone()
         utc_off = now_local.utcoffset()
         utc_offset_min = int(round(utc_off.total_seconds() / 60.0)) if utc_off is not None else 0
@@ -447,6 +506,19 @@ class SharedDisplayState:
                 else self._device["mode"]
             )
             mb = mouse_bridge_info if mouse_bridge_info is not None else {"enabled": False, "connected": False, "captured": False}
+            pr = pocket_remote_info if pocket_remote_info is not None else {"enabled": False, "connected": False}
+            me_info: Dict[str, Any]
+            if caller_device is not None:
+                me_info = {
+                    "authenticated": True,
+                    "device_id": caller_device.device_id,
+                    "name": caller_device.name,
+                    "profile": caller_device.profile,
+                    "permissions": dict(caller_device.permissions),
+                    "prefs": dict(caller_device.prefs),
+                }
+            else:
+                me_info = {"authenticated": False}
             return {
                 "v": PROTOCOL_VERSION,
                 "rev": self._rev,
@@ -463,6 +535,15 @@ class SharedDisplayState:
                     "connected": bool(mb.get("connected", False)),
                     "captured": bool(mb.get("captured", False)),
                 },
+                "pocket_remote": {
+                    "enabled": bool(pr.get("enabled", False)),
+                    "backend_available": bool(pr.get("backend_available", False)),
+                    "connected": bool(pr.get("connected", False)),
+                    "device_id": pr.get("device_id", ""),
+                    "device_name": pr.get("device_name", ""),
+                    "port": int(pr.get("port", 0) or 0),
+                },
+                "me": me_info,
                 "display": {
                     "view_mode": self._display["view_mode"],
                     "active_screen": active_screen,
@@ -591,6 +672,7 @@ class RemoteDisplayServer:
         artwork_provider: Optional[Callable[[], Tuple[Optional[bytes], str, int]]] = None,
         auth_manager: Optional[DisplayAuthManager] = None,
         mouse_bridge_stats_provider: Optional[Callable[[], Dict[str, Any]]] = None,
+        pocket_remote_stats_provider: Optional[Callable[[], Dict[str, Any]]] = None,
     ) -> None:
         self._state = state
         self._http_port = http_port
@@ -599,6 +681,7 @@ class RemoteDisplayServer:
         self._artwork_provider = artwork_provider
         self._auth = auth_manager if auth_manager is not None else DisplayAuthManager(None)
         self._mouse_stats_provider = mouse_bridge_stats_provider
+        self._pocket_stats_provider = pocket_remote_stats_provider
         self._server: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
         self._discovery = _DiscoveryResponder(http_port=http_port, discovery_port=discovery_port)
@@ -621,6 +704,7 @@ class RemoteDisplayServer:
         artwork_provider = self._artwork_provider
         auth = self._auth
         mouse_stats_provider = self._mouse_stats_provider
+        pocket_stats_provider = self._pocket_stats_provider
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -679,8 +763,14 @@ class RemoteDisplayServer:
                 content_type: str,
                 extra_headers: Optional[List[Tuple[str, str]]] = None,
             ) -> None:
-                asset_path = (WEB_DIR / filename).resolve()
-                if not asset_path.exists() or asset_path.parent != WEB_DIR.resolve():
+                web_root = WEB_DIR.resolve()
+                asset_path = (web_root / filename).resolve()
+                try:
+                    asset_path.relative_to(web_root)
+                except ValueError:
+                    self._send_bytes(HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8", b"404 Not Found\n")
+                    return
+                if not asset_path.is_file():
                     self._send_bytes(HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8", b"404 Not Found\n")
                     return
                 self._send_bytes(
@@ -702,14 +792,57 @@ class RemoteDisplayServer:
                 morsel = jar.get("carddeck_sid")
                 return morsel.value if morsel is not None else ""
 
-            def _is_authenticated_request(self) -> bool:
+            def _authenticate_request(self) -> Optional[DeviceRecord]:
+                ip = self._client_ip()
                 token_hdr = self.headers.get("X-CardDeck-Token", "")
-                if token_hdr and auth.verify_token(token_hdr):
-                    return True
+                if token_hdr:
+                    dev = auth.authenticate_token(token_hdr, client_ip=ip)
+                    if dev is not None:
+                        return dev
                 sid = self._extract_session_cookie()
-                if sid and auth.verify_session(sid):
-                    return True
-                return False
+                if sid:
+                    dev = auth.authenticate_session(sid, client_ip=ip)
+                    if dev is not None:
+                        return dev
+                return None
+
+            def _is_authenticated_request(self) -> bool:
+                return self._authenticate_request() is not None
+
+            def _issue_cookie_if_authorized(self) -> List[Tuple[str, str]]:
+                extra: List[Tuple[str, str]] = []
+                ip = self._client_ip()
+                token_hdr = self.headers.get("X-CardDeck-Token", "")
+                if token_hdr:
+                    dev = auth.authenticate_token(token_hdr, client_ip=ip)
+                    if dev is not None:
+                        sid = auth.create_session_for_device(dev, ip)
+                        extra.append(("Set-Cookie", f"carddeck_sid={sid}; Path=/; HttpOnly"))
+                        return extra
+                if is_loopback_ip(ip):
+                    sid = auth.create_session(ip)
+                    extra.append(("Set-Cookie", f"carddeck_sid={sid}; Path=/; HttpOnly"))
+                return extra
+
+            def _read_json_body(self) -> Optional[Dict[str, Any]]:
+                try:
+                    content_len = int(self.headers.get("Content-Length", "0"))
+                except ValueError:
+                    self._send_json({"ok": False, "msg": "BAD LENGTH"}, status=HTTPStatus.BAD_REQUEST)
+                    return None
+                if content_len <= 0 or content_len > MAX_POST_BODY_BYTES:
+                    self._send_json({"ok": False, "msg": "INVALID BODY SIZE"}, status=HTTPStatus.BAD_REQUEST)
+                    return None
+                raw = self.rfile.read(content_len)
+                try:
+                    body = json.loads(raw.decode("utf-8"))
+                except Exception:
+                    self._send_json({"ok": False, "msg": "INVALID JSON"}, status=HTTPStatus.BAD_REQUEST)
+                    return None
+                if not isinstance(body, dict):
+                    self._send_json({"ok": False, "msg": "INVALID PAYLOAD"}, status=HTTPStatus.BAD_REQUEST)
+                    return None
+                return body
 
             def _check_same_origin(self) -> bool:
                 host_hdr = (self.headers.get("Host") or "").strip().lower()
@@ -737,24 +870,39 @@ class RemoteDisplayServer:
 
                 path = urlparse(self.path).path
                 if path in ("/", "/index.html"):
-                    extra: List[Tuple[str, str]] = []
-                    token_hdr = self.headers.get("X-CardDeck-Token", "")
-                    # Issue HttpOnly session cookie to provisioned tablet (or local PC loopback)
-                    if (token_hdr and auth.verify_token(token_hdr)) or is_loopback_ip(self._client_ip()):
-                        sid = auth.create_session(self._client_ip())
-                        extra.append(("Set-Cookie", f"carddeck_sid={sid}; Path=/; HttpOnly"))
+                    extra = self._issue_cookie_if_authorized()
                     self._send_asset("index.html", "text/html; charset=utf-8", extra_headers=extra)
                 elif path == "/style.css":
                     self._send_asset("style.css", "text/css; charset=utf-8")
                 elif path == "/app.js":
                     self._send_asset("app.js", "application/javascript; charset=utf-8")
+                elif path in ("/pocket", "/pocket/", "/pocket/index.html"):
+                    extra = self._issue_cookie_if_authorized()
+                    self._send_asset("pocket/index.html", "text/html; charset=utf-8", extra_headers=extra)
+                elif path == "/pocket/style.css":
+                    self._send_asset("pocket/style.css", "text/css; charset=utf-8")
+                elif path == "/pocket/app.js":
+                    self._send_asset("pocket/app.js", "application/javascript; charset=utf-8")
                 elif path == "/api/state":
+                    caller = self._authenticate_request()
                     mb_info = mouse_stats_provider() if mouse_stats_provider is not None else None
-                    self._send_json(state.get_state_payload(mouse_bridge_info=mb_info))
+                    pr_info = pocket_stats_provider() if pocket_stats_provider is not None else None
+                    self._send_json(
+                        state.get_state_payload(
+                            mouse_bridge_info=mb_info,
+                            pocket_remote_info=pr_info,
+                            caller_device=caller,
+                        )
+                    )
                 elif path == "/api/telemetry":
                     self._send_json(state.get_telemetry_payload())
                 elif path == "/api/static":
                     self._send_json(state.get_static_payload())
+                elif path == "/api/devices":
+                    if not (is_loopback_ip(self._client_ip()) or self._is_authenticated_request()):
+                        self._send_json({"ok": False, "msg": "UNAUTHORIZED"}, status=HTTPStatus.UNAUTHORIZED)
+                        return
+                    self._send_json({"ok": True, "devices": auth.list_devices_public(include_revoked=is_loopback_ip(self._client_ip()))})
                 elif path == "/api/artwork":
                     if artwork_provider is None:
                         self._send_bytes(HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8", b"No artwork\n")
@@ -776,15 +924,25 @@ class RemoteDisplayServer:
                         "service": "carddeck-display",
                         "host": hostname,
                         "port": http_port,
+                        "pocket_url": "/pocket",
                     }
                     if mouse_stats_provider is not None:
                         mb = mouse_stats_provider()
                         if mb.get("enabled"):
                             health_payload["mouse_bridge_port"] = mb.get("port")
+                    if pocket_stats_provider is not None:
+                        pr = pocket_stats_provider()
+                        if pr.get("enabled") and pr.get("backend_available"):
+                            health_payload["pocket_remote_port"] = pr.get("port")
                     self._send_json(health_payload)
                 elif path == "/api/mouse_bridge":
                     if mouse_stats_provider is not None:
                         self._send_json(mouse_stats_provider())
+                    else:
+                        self._send_json({"enabled": False})
+                elif path == "/api/pocket_remote":
+                    if pocket_stats_provider is not None:
+                        self._send_json(pocket_stats_provider())
                     else:
                         self._send_json({"enabled": False})
                 else:
@@ -795,7 +953,59 @@ class RemoteDisplayServer:
                     return
 
                 path = urlparse(self.path).path
-                if path != "/api/cmd" or action_handler is None:
+
+                # Loopback-only local admin endpoints (pairing PIN generation, provisioning, permissions, revocation)
+                if path.startswith("/api/admin/"):
+                    if not is_loopback_ip(self._client_ip()):
+                        self._send_json({"ok": False, "msg": "ADMIN LOOPBACK ONLY"}, status=HTTPStatus.FORBIDDEN)
+                        return
+                    body = self._read_json_body()
+                    if body is None:
+                        return
+                    if path == "/api/admin/pair":
+                        info = auth.registry.create_pairing_pin(
+                            allow_remote=bool(body.get("allow_remote", False)),
+                            profile=str(body.get("profile", "pocket")),
+                            label_hint=str(body.get("name", "")),
+                            ttl_s=float(body.get("ttl_s", 180)),
+                        )
+                        self._send_json({"ok": True, **info})
+                        return
+                    if path == "/api/admin/devices/provision":
+                        dev, tok = auth.registry.provision_device(
+                            name=str(body.get("name", "CardDeck Pocket")),
+                            device_type=str(body.get("device_type", "smartphone")),
+                            profile=str(body.get("profile", "pocket")),
+                            allow_remote=bool(body.get("allow_remote", False)),
+                            device_id=str(body.get("device_id", "")),
+                        )
+                        self._send_json({"ok": True, "device": dev.to_public_dict(), "token": tok})
+                        return
+                    if path == "/api/admin/devices/permissions":
+                        did = str(body.get("device_id", "")).strip()
+                        dev = auth.registry.set_permissions(
+                            did,
+                            control=body["control"] if isinstance(body.get("control"), bool) else None,
+                            remote_input=body["remote_input"] if isinstance(body.get("remote_input"), bool) else None,
+                        )
+                        if dev is None:
+                            self._send_json({"ok": False, "msg": "DEVICE NOT FOUND"}, status=HTTPStatus.NOT_FOUND)
+                            return
+                        self._send_json({"ok": True, "device": dev.to_public_dict()})
+                        return
+                    if path == "/api/admin/devices/revoke":
+                        did = str(body.get("device_id", "")).strip()
+                        if not auth.registry.revoke_device(did):
+                            self._send_json({"ok": False, "msg": "DEVICE NOT FOUND"}, status=HTTPStatus.NOT_FOUND)
+                            return
+                        self._send_json({"ok": True, "revoked": did})
+                        return
+                    self._send_json({"ok": False, "msg": "NOT FOUND"}, status=HTTPStatus.NOT_FOUND)
+                    return
+
+                if path not in ("/api/cmd", "/api/pair/claim", "/api/devices/prefs") or (
+                    path == "/api/cmd" and action_handler is None
+                ):
                     self._send_bytes(
                         HTTPStatus.METHOD_NOT_ALLOWED,
                         "text/plain; charset=utf-8",
@@ -803,7 +1013,7 @@ class RemoteDisplayServer:
                     )
                     return
 
-                # Anti-CSRF: require custom request header + same-origin check
+                # Anti-CSRF: require custom request header + same-origin check on all LAN POSTs
                 if self.headers.get("X-CardDeck-Requested-With") != "CardDeckUI":
                     self._send_json(
                         {"ok": False, "msg": "MISSING CSRF HEADER"},
@@ -818,11 +1028,74 @@ class RemoteDisplayServer:
                     )
                     return
 
+                # Device pairing claim (exchanges single-use 6-digit PIN for per-device token + HttpOnly cookie)
+                if path == "/api/pair/claim":
+                    body = self._read_json_body()
+                    if body is None:
+                        return
+                    dev, tok, err = auth.registry.claim_pairing_pin(
+                        pin=str(body.get("pin", "")),
+                        name=str(body.get("name", "CardDeck Pocket")),
+                        device_type=str(body.get("device_type", "smartphone")),
+                        profile=str(body.get("profile", "pocket")),
+                        client_ip=self._client_ip(),
+                    )
+                    if dev is None:
+                        st = HTTPStatus.TOO_MANY_REQUESTS if "TOO MANY" in err else HTTPStatus.UNAUTHORIZED
+                        self._send_json({"ok": False, "msg": err}, status=st)
+                        return
+                    sid = auth.create_session_for_device(dev, self._client_ip())
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "device_id": dev.device_id,
+                            "token": tok,
+                            "device": dev.to_public_dict(),
+                        },
+                        extra_headers=[("Set-Cookie", f"carddeck_sid={sid}; Path=/; HttpOnly")],
+                    )
+                    return
+
+                # Per-device UI preferences update (theme, accent, orientation, sensitivity, etc.)
+                if path == "/api/devices/prefs":
+                    caller = self._authenticate_request()
+                    if caller is None:
+                        self._send_json({"ok": False, "msg": "UNAUTHORIZED"}, status=HTTPStatus.UNAUTHORIZED)
+                        return
+                    body = self._read_json_body()
+                    if body is None:
+                        return
+                    if caller.is_legacy:
+                        self._send_json({"ok": True, "prefs": dict(caller.prefs)})
+                        return
+                    updated = auth.registry.update_prefs(caller.device_id, body)
+                    if updated is None:
+                        self._send_json({"ok": False, "msg": "UNAUTHORIZED"}, status=HTTPStatus.UNAUTHORIZED)
+                        return
+                    self._send_json({"ok": True, "prefs": updated})
+                    return
+
+                if path != "/api/cmd" or action_handler is None:
+                    self._send_bytes(
+                        HTTPStatus.METHOD_NOT_ALLOWED,
+                        "text/plain; charset=utf-8",
+                        b"405 Method Not Allowed\n",
+                    )
+                    return
+
                 # Authentication: provisioned HttpOnly session cookie or X-CardDeck-Token header
-                if not self._is_authenticated_request():
+                caller = self._authenticate_request()
+                if caller is None:
                     self._send_json(
                         {"ok": False, "msg": "UNAUTHORIZED"},
                         status=HTTPStatus.UNAUTHORIZED,
+                    )
+                    return
+
+                if not caller.has_permission("control"):
+                    self._send_json(
+                        {"ok": False, "msg": "CONTROL PERMISSION DENIED"},
+                        status=HTTPStatus.FORBIDDEN,
                     )
                     return
 
@@ -834,25 +1107,8 @@ class RemoteDisplayServer:
                     )
                     return
 
-                try:
-                    content_len = int(self.headers.get("Content-Length", "0"))
-                except ValueError:
-                    self._send_json({"ok": False, "msg": "BAD LENGTH"}, status=HTTPStatus.BAD_REQUEST)
-                    return
-
-                if content_len <= 0 or content_len > MAX_POST_BODY_BYTES:
-                    self._send_json({"ok": False, "msg": "INVALID BODY SIZE"}, status=HTTPStatus.BAD_REQUEST)
-                    return
-
-                raw = self.rfile.read(content_len)
-                try:
-                    body = json.loads(raw.decode("utf-8"))
-                except Exception:
-                    self._send_json({"ok": False, "msg": "INVALID JSON"}, status=HTTPStatus.BAD_REQUEST)
-                    return
-
-                if not isinstance(body, dict):
-                    self._send_json({"ok": False, "msg": "INVALID PAYLOAD"}, status=HTTPStatus.BAD_REQUEST)
+                body = self._read_json_body()
+                if body is None:
                     return
 
                 action = body.get("action")
@@ -864,12 +1120,17 @@ class RemoteDisplayServer:
                 ok, msg, status_code = action_handler(action.strip(), body)
                 latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
                 mb_info = mouse_stats_provider() if mouse_stats_provider is not None else None
+                pr_info = pocket_stats_provider() if pocket_stats_provider is not None else None
                 self._send_json(
                     {
                         "ok": ok,
                         "msg": msg,
                         "latency_ms": latency_ms,
-                        "state": state.get_state_payload(mouse_bridge_info=mb_info),
+                        "state": state.get_state_payload(
+                            mouse_bridge_info=mb_info,
+                            pocket_remote_info=pr_info,
+                            caller_device=caller,
+                        ),
                     },
                     status=HTTPStatus(status_code),
                 )
