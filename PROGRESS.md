@@ -1,8 +1,13 @@
 # CardDeck — Progresso, Decisões Técnicas e Matriz de Validação
 
-## Estado Atual — Ecossistema Multi-Dispositivo & CardDeck Pocket (`v0.8.0`)
+## Estado Atual — Ecossistema Multi-Dispositivo, CardDeck Pocket & Linux Validado (`v0.8.1`)
 
-- **Versões baseline preservadas:** tags Git `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.7.0` e `v0.7.1`.
+- **Backend Linux completo validado em hardware real (`v0.8.1`, Pop!_OS 24.04 LTS / X11 + PipeWire 1.6.8 + GTX 1650 + Genesis GT-1440):**
+  - Áudio PipeWire/PulseAudio (`pulsectl` direto em `libpulse.so.0` + fallback `LC_ALL=C pactl`), mídia MPRIS2 D-Bus (`dbus-next` + Pillow JPEG + fallback `playerctl`), telemetria nativa (`psutil` + temperatura real da CPU via `hwmon`/`k10temp` + `libnvidia-ml.so.1` sem fork + Top 8 processos via `/proc`) e macros Linux (`loginctl`, `xdg-open`, XTest).
+  - **Pocket Remote (`backends/linux/remote_input.py`)** e **Mouse Bridge (`backends/linux/mouse_capture.py`)** implementados em `ctypes` puro sobre `libX11.so.6` + `libXtst.so.6` (`XGrabPointer`/`XGrabKey`, Unicode PT-BR, `release_all()`/`atexit`).
+  - Serviço permanente `systemd --user` instalado via [companion/linux/manage.sh](companion/linux/manage.sh) (`~38,1 MB` RAM), CLI de pareamento [companion/linux/devices.sh](companion/linux/devices.sh) e compilação nativa do APK no Linux via [tablet/android-kiosk/build.sh](tablet/android-kiosk/build.sh).
+  - **Correção do primeiro toque no Android 4.2.2 (`MainActivity.java`):** substituição de `SYSTEM_UI_FLAG_HIDE_NAVIGATION` por `SYSTEM_UI_FLAG_LOW_PROFILE` em API `< 19`, eliminando o comportamento do Android 4.2.2 de engolir o primeiro toque para acordar a barra inferior; recompilado no Linux (`28,4 KB`) e validado ao vivo no Genesis GT-1440 (HTTP + macros + Mouse Bridge `connected: True`).
+- **Versões baseline preservadas:** tags Git `v0.5.0`, `v0.6.0`, `v0.6.1`, `v0.7.0`, `v0.7.1` e `v0.8.0`.
 - **CardDeck Pocket & Multi-Dispositivo (`v0.8.0`, validado ao vivo no Motorola Edge 60 Fusion — Android 17 / API 37):**
   - Registro multi-dispositivo individual (`devices.py`, `config/devices.local.json`, `companion/devices.ps1`) com PIN de 6 dígitos / provisionamento USB ADB, preferências independentes por dispositivo, permissão explícita `remote_input` e revogação instantânea — 100% retrocompatível com o Genesis GT-1440 (`studio-legacy`).
   - **Pocket Remote (`Smartphone → PC`):** canal TCP LAN-only `:47324`, Win32 `SendInput` (`backends/windows/remote_input.py`) para touchpad relativo, cliques, arraste, scroll, texto Unicode PT-BR e teclas especiais, arbitragem anti-loop com o Mouse Bridge (`0x4344504B` + bloqueio `BUSY`), e `release_all()` automático em desconexão/pausa/revogação.
@@ -64,10 +69,11 @@
 - [ ] **Gravação do firmware `v0.6.0` no Cardputer** (quando conectar o cabo USB, rodar `pio run -t upload --upload-port COM5` para remover a aba Hermes também no Cardputer e habilitar `Fn+L`).
 - [ ] **Validação interativa no Motorola Edge 60 Fusion (tela desbloqueada):** testar uso real do touchpad virtual, cliques, scroll, teclado remoto PT-BR, orientação horizontal e operação simultânea com o Genesis GT-1440 + Mouse Bridge.
 - [ ] **Validação física no Samsung Galaxy M20:** após recarregar a bateria, instalar `CardDeckPocket.apk` via `.\pocket\provision_pocket.ps1 -Serial <SERIAL> -AllowRemote` e validar compatibilidade real.
-- [ ] **Validação real em Linux (Pop!_OS 24.04):** backend `backends/linux/` + `systemd --user` ainda não testados em hardware Linux.
+- [x] **Validação real em Linux (Pop!_OS 24.04 / X11 + PipeWire):** `backends/linux/` completo, `systemd --user` (`38,1 MB` RAM), telemetria real (CPU `k10temp`, GTX 1650 NVML, `/proc`), áudio PipeWire, macros (`ALT+TAB`), Pocket Remote XTest (`backend_available: True`), Mouse Bridge X11 conectado ao Genesis GT-1440, build nativo de APK (`build.sh`) e correção de primeiro toque `LOW_PROFILE` validados fisicamente (`23/23` testes Linux passando).
+- [ ] **Suporte nativo Wayland puro (`xdg-desktop-portal` / `libei`):** entrada remota e captura de mouse para sessões sem X11.
 
 ## Próximos Passos
 
-1. Validação em uso diário do tablet Genesis GT-1440 e do serviço permanente no Windows (incluindo reinicialização/suspensão).
+1. Validação contínua em uso diário no Linux (Pop!_OS 24.04) e Windows (incluindo reinicialização/suspensão e pareamento do CardDeck Pocket no Linux).
 2. **Próxima Sprint — Fase 5 (Hermes):** integração real do painel de agentes, cotas e notificações.
-3. **Fase Linux (Pop!_OS 24.04):** implementação completa e validação real em hardware Linux.
+3. **Wayland nativo (`xdg-desktop-portal` / `libei`)** e **Mouse Bridge Etapa 2 (borda de monitor)**.

@@ -1,5 +1,19 @@
 # Changelog — CardDeck
 
+## [0.8.1] — 2026-12-05 (Backend Linux Completo Validado no Pop!_OS 24.04 X11 & Fix de Primeiro Toque no Android 4.2.2)
+
+### Backend Nativo Linux Validado em Hardware Real (Pop!_OS 24.04 LTS / X11 + PipeWire 1.6.8)
+- **Áudio PipeWire/PulseAudio (`backends/linux/audio.py`):** controle de volume master, mute, microfone (`@DEFAULT_SOURCE@`) e mixer por aplicativo via `pulsectl` (`libpulse.so.0`, zero subprocessos, imune a locale) com fallback automático em `LC_ALL=C pactl`.
+- **Mídia MPRIS2 (`backends/linux/media.py`):** thread dedicada `dbus-next` para `org.mpris.MediaPlayer2.*` (metadata, timeline, seek `SetPosition`, `PlayPause`/`Next`/`Previous`, capas `file://` e `http(s)://` otimizadas em `280×280` JPEG via Pillow), com fallback `playerctl`.
+- **Telemetria Linux (`backends/linux/telemetry.py`):** CPU/RAM/Rede/Disco via `psutil`, temperatura real da CPU via `/sys/class/hwmon` (`k10temp`/`coretemp`), GPU NVIDIA direto via `libnvidia-ml.so.1` (zero fork, com fallback `nvidia-smi`/DRM sysfs) e Top 8 processos via leitura direta de `/proc`.
+- **Macros Linux (`backends/linux/macros.py`):** `mic_mute` via PipeWire, `lock_screen` (`loginctl`), `screenshot`, `switch_window`, troca de workspace (`Ctrl+Alt+Left/Right`), atalhos X11 XTest, `open_app`, `open_url` (`xdg-open`) e scripts `.sh`/`.py`.
+- **Pocket Remote & Mouse Bridge no X11 (`backends/linux/remote_input.py`, `mouse_capture.py`):** injeção nativa `libX11.so.6` + `libXtst.so.6` (mouse relativo, cliques, scroll acumulado, teclas especiais e Unicode PT-BR via keysyms/keycode temporário) e captura `XGrabPointer` + hotkeys globais `XGrabKey` (com máscaras NumLock/CapsLock) + restauração segura de cursor.
+- **Serviço permanente e ferramentas Linux (`companion/linux/manage.sh`, `companion/linux/devices.sh`, `tablet/android-kiosk/build.sh`):** instalação `systemd --user` com sincronização de variáveis X11/D-Bus (`~38 MB` RAM), CLI de pareamento/gestão de dispositivos em Bash e build nativo do `CardDeckDisplay.apk` no Linux (sem Gradle).
+
+### Correção de Toque no Genesis GT-1440 (Android 4.2.2 / API 17)
+- **Eliminado o "primeiro toque engolido" (`MainActivity.java`):** na API `< 19`, `SYSTEM_UI_FLAG_HIDE_NAVIGATION` interceptava o primeiro toque apenas para reexibir a barra de navegação. Substituído por `SYSTEM_UI_FLAG_LOW_PROFILE | SYSTEM_UI_FLAG_FULLSCREEN` em Android `< 19` (mantendo `IMMERSIVE_STICKY` na API `>= 19`), garantindo resposta imediata já no primeiro toque — compilado no Linux (`28,4 KB`) e validado ao vivo no Genesis GT-1440.
+- **Suíte de testes cross-platform (`tests/test_backends.py`, `tests/test_remote_display.py`):** `23/23` testes Linux passando (`1` Windows-only ignorado).
+
 ## [0.8.0] — 2026-12-05 (CardDeck Pocket, Multi-Dispositivo Seguro e Pocket Remote)
 
 ### Ecossistema Multi-Dispositivo e Segurança Individual

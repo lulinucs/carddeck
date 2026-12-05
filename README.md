@@ -15,7 +15,7 @@
   <img src="https://img.shields.io/badge/Android-Java%20Puro%20(API%2017%2B%20%7C%2021%2B)-34D399?style=flat-square&logo=android&logoColor=white" alt="Android Java Puro">
   <img src="https://img.shields.io/badge/ESP32--S3-Cardputer-F43F5E?style=flat-square&logo=espressif&logoColor=white" alt="ESP32-S3">
   <img src="https://img.shields.io/badge/Windows-Validado-60A5FA?style=flat-square" alt="Windows Validado">
-  <img src="https://img.shields.io/badge/Linux-Scaffold%20(n%C3%A3o%20validado)-64748B?style=flat-square" alt="Linux Scaffold">
+  <img src="https://img.shields.io/badge/Linux-Validado%20(Pop!__OS%20X11)-34D399?style=flat-square" alt="Linux Validado (Pop!_OS X11)">
   <img src="https://img.shields.io/badge/licen%C3%A7a-Lata%20v0.3.1-F59E0B?style=flat-square" alt="Licença Lata v0.3.1">
 </p>
 
@@ -78,7 +78,7 @@ Todos os nomes abaixo são **modalidades do mesmo projeto**, compartilhando o me
 
 | Componente | O que é e para que serve | Tecnologias | Hardware validado | Estado atual |
 | --- | --- | --- | --- | --- |
-| **CardDeck Companion** | Serviço central executado na sessão do usuário no PC. Coleta áudio, mídia, telemetria e macros uma única vez e serve todos os clientes conectados. | Python 3.12, `pycaw`, WinRT SMTC, `NtQuerySystemInformation`, `nvml.dll`, `Pillow`, `psutil`, `bleak`, `pyserial`, HTTP/UDP/TCP nativos | PC Windows 10/11 (serviço silencioso no Agendador de Tarefas) | **Validado no Windows** · Scaffold Linux preparado (não validado) |
+| **CardDeck Companion** | Serviço central executado na sessão do usuário no PC. Coleta áudio, mídia, telemetria e macros uma única vez e serve todos os clientes conectados. | Python 3.12, Windows (`pycaw`, WinRT SMTC, `NtQuerySystemInformation`, `nvml.dll`) · Linux (`pulsectl`/PipeWire, `dbus-next`/MPRIS2, `hwmon`, `libnvidia-ml.so.1`, X11 XTest/`XGrabPointer`), `Pillow`, `psutil`, `bleak`, `pyserial`, HTTP/UDP/TCP nativos | PC Windows 10/11 (`pythonw.exe`) · PC Pop!_OS 24.04 X11 (`systemd --user`, `~38 MB` RAM) | **Validado no Windows e Linux (X11)** · Wayland input portal planejado |
 | **CardDeck Studio** | Painel estacionário de mesa (`1280×800`) para tablets antigos dedicados, com Bento Grid, Mouse Bridge e gestão de energia/backlight. | Web UI ES5 (`/`), APK quiosque Java puro (`com.carddeck.display`, `28,4 KB`, `minSdk=17`) | **Genesis GT-1440** (Android 4.2.2, API 17, 758 MB RAM) | **Implementado e validado** |
 | **CardDeck Pocket** | Aplicativo Android convencional para smartphones: controle remoto portátil mobile-first + touchpad virtual e teclado remoto para o PC. | Web UI mobile-first (`/pocket`), APK convencional Java puro (`com.carddeck.pocket`, `32,5 KB`, `minSdk=21`, `targetSdk=34`) | **Motorola Edge 60 Fusion** (Android 17 / API 37) | **Validado no Motorola** · Galaxy M20 preparado (não validado fisicamente) |
 | **CardDeck Physical** | Controlador físico opcional e independente de mesa usando teclado/tela do Cardputer via USB ou BLE. | C++ / Arduino / PlatformIO (`M5Cardputer`, `M5Unified`, `M5GFX`, `ArduinoJson`), USB HID/CDC + BLE HID/GATT | **M5Stack Cardputer** (ESP32-S3, 8 MB Flash) | **Validado** (firmware `v0.6.0` compilado; v0.5.0+ validado via USB e BLE) |
@@ -130,8 +130,8 @@ Todos os clientes compartilham o mesmo estado mantido pelo Companion, sem duplic
 
 ```mermaid
 flowchart LR
-    subgraph PC["Computador (Windows validado · Linux scaffold)"]
-        OS["SO Nativo<br/>pycaw · WinRT SMTC · NVML<br/>NtQuerySystemInformation · SendInput · WH_MOUSE_LL"]
+    subgraph PC["Computador (Windows & Linux X11 validados)"]
+        OS["SO Nativo<br/>Windows: pycaw · SMTC · NVML · SendInput<br/>Linux: PipeWire · MPRIS2 · hwmon · NVML · X11"]
         COMP["CardDeck Companion (Python)<br/>Cache compartilhado · DeviceRegistry · Allowlist"]
         OS <--> COMP
     end
@@ -263,10 +263,10 @@ Documentação técnica completa em [docs/MOUSE_BRIDGE.md](docs/MOUSE_BRIDGE.md)
 
 ## Instalação e primeiros passos
 
-Resumo rápido para começar no Windows (instruções detalhadas de Android SDK, compilação sem Gradle, Cardputer, firewall, Linux e desinstalação em **[docs/INSTALLATION.md](docs/INSTALLATION.md)**):
+Resumo rápido para começar no **Windows** ou **Linux** (instruções detalhadas de Android SDK, compilação sem Gradle, Cardputer, UFW/firewall e desinstalação em **[docs/INSTALLATION.md](docs/INSTALLATION.md)**):
 
 ```powershell
-# 1. Clonar e instalar o Companion permanente (sessão silenciosa no login)
+# Windows — clonar e instalar o Companion permanente (sessão silenciosa no login)
 git clone https://github.com/lulinucs/carddeck.git
 cd carddeck
 .\companion\manage.ps1 install
@@ -275,22 +275,28 @@ cd carddeck
 .\companion\manage.ps1 install -EnableMouseBridge
 .\companion\manage.ps1 firewall
 
-# 2. Compilar os APKs localmente (JDK 17 + Android SDK android-34 / build-tools 34.0.0)
+# Compilar os APKs localmente (JDK 17 + Android SDK)
 .\tablet\android-kiosk\build.ps1       # gera CardDeckDisplay.apk (Studio, minSdk=17)
 .\pocket\android-pocket\build.ps1      # gera CardDeckPocket.apk  (Pocket, minSdk=21)
 
-# 3. Provisionar tablet dedicado (Studio) ou smartphone (Pocket) via USB ADB
+# Provisionar tablet (Studio) ou parear smartphone (Pocket) via PIN
 .\tablet\provision_tablet.ps1 -Rebuild
-.\pocket\provision_pocket.ps1 -Serial <SERIAL_ADB> -AllowRemote
-
-# 4. Ou parear sem cabo usando PIN temporário de 6 dígitos
 .\companion\devices.ps1 pair -AllowRemote -Name "Meu Smartphone"
-.\companion\devices.ps1 list
+```
+
+```bash
+# Linux (Pop!_OS 24.04 / Ubuntu / Debian — PipeWire + MPRIS2 + X11)
+./companion/linux/manage.sh install
+./companion/linux/devices.sh pair --allow-remote --name "Meu Smartphone"
+./tablet/android-kiosk/build.sh        # compila CardDeckDisplay.apk no Linux
 ```
 
 Para executar a suíte de testes automatizados localmente:
 
-```powershell
+```bash
+# Linux
+./companion/.venv/bin/python -m unittest discover -s tests -v
+# Windows
 .\companion\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
@@ -301,7 +307,7 @@ Para executar a suíte de testes automatizados localmente:
 | Alvo | Estado | Observações |
 | --- | --- | --- |
 | **Windows 10 / 11** | **Validado** | Backend completo (áudio `pycaw`, mídia WinRT SMTC + capas Pillow, telemetria `NtQuerySystemInformation` + `nvml.dll`, macros, Mouse Bridge, Pocket Remote, serviço permanente). |
-| **Linux (Pop!_OS 24.04 / Wayland & X11)** | **Preparado (não validado)** | Arquitetura de backends, detecção serial USB CDC e unidade `systemd --user` preparados em `companion/linux/` e `backends/linux/`, mas **ainda sem implementação completa nem testes em hardware Linux real**. |
+| **Linux (Pop!_OS 24.04 / X11 & PipeWire)** | **Validado (X11)** | Backend completo validado em hardware real: PipeWire/PulseAudio (`pulsectl` + fallback `pactl`), MPRIS2 D-Bus (`dbus-next` + fallback `playerctl`), telemetria (`psutil` + `hwmon` CPU temp real + `libnvidia-ml.so.1` + `/proc`), macros, Pocket Remote (X11 XTest Unicode PT-BR), Mouse Bridge (`XGrabPointer`/`XGrabKey`), `systemd --user` (`~38 MB` RAM) e build nativo de APK (`build.sh`). Entrada nativa Wayland (`xdg-desktop-portal`/`libei`) pendente. |
 | **Android legado (`4.2.2`, API 17+)** | **Validado** | `CardDeckDisplay.apk` (Studio) validado no Genesis GT-1440 (`28,4 KB`, `31,9 MB` PSS). |
 | **Android moderno (`5.0–17`, API 21–37)** | **Parcialmente validado** | `CardDeckPocket.apk` validado fisicamente no Android 17 (API 37); compatibilidade com Android 5–14 preparada via `minSdk=21`/`targetSdk=34`, aguardando validação em mais aparelhos. |
 | **Navegadores na LAN** | **Suportado** | `/` (Studio) e `/pocket` (Pocket) abrem em navegadores locais; recursos nativos (backlight do tablet, Mouse Bridge overlay e TCP do Pocket Remote) exigem os respectivos APKs. |
@@ -323,10 +329,10 @@ Veja mais detalhes em [SECURITY.md](SECURITY.md).
 ## Limitações conhecidas
 
 - **Energia em tablets antigos na USB do PC:** portas USB comuns entregam até ~`500 mA`, enquanto um tablet LCD de 10" aceso consome ~`1.100–1.200 mA` (descarrega lentamente mesmo exibindo ícone de carga). Para uso contínuo na mesa, recomenda-se fonte de tomada `5V / 2A` — o CardDeck funciona 100% via Wi-Fi.
-- **Barra de navegação no Android 4.2.2:** a API 17 é anterior ao *Immersive Sticky* (API 19), então tocar na tela faz a barra inferior aparecer por ~1,5–3 s antes de o APK ocultá-la novamente.
-- **Temperatura da CPU no Windows:** reportada honestamente como `N/A` para evitar instalar drivers de kernel de terceiros.
+- **Barra de navegação no Android 4.2.2:** a API 17 é anterior ao *Immersive Sticky* (API 19), onde `HIDE_NAVIGATION` engolia o primeiro toque; o APK usa `SYSTEM_UI_FLAG_LOW_PROFILE` na API `< 19` (mantendo a barra escurecida em 3 pontinhos discretos para que todo primeiro toque atinja o botão imediatamente).
+- **Temperatura da CPU no Windows:** reportada honestamente como `N/A` para evitar instalar drivers de kernel de terceiros (no Linux é lida nativamente via `/sys/class/hwmon`, ex.: `k10temp`).
 - **Sessões multimídia sem *seek*:** alguns players/navegadores não reportam `is_playback_position_enabled` no Windows SMTC; nesses casos a barra exibe o progresso sem permitir clique para avançar.
-- **Linux e Galaxy M20:** ambos têm arquitetura preparada, mas ainda não passaram por testes físicos reais.
+- **Wayland puro e Galaxy M20:** no Linux, áudio/mídia/telemetria/serviço independem do servidor gráfico, mas Mouse Bridge e Pocket Remote foram validados em sessão **X11** (Wayland puro via `xdg-desktop-portal`/`libei` segue no roadmap); o Galaxy M20 ainda aguarda teste físico.
 - **Mouse Bridge Etapa 2:** a transição é feita manualmente por atalho (`Ctrl + Alt + G`); travessia automática pela borda do monitor ainda não foi implementada.
 
 Problemas comuns e soluções em [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
@@ -353,7 +359,7 @@ Problemas comuns e soluções em [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.
 Possibilidades futuras em estudo (nenhuma delas iniciada nesta versão e sem promessa de data):
 
 - **Mouse Bridge — Etapa 2:** travessia automática pela borda de múltiplos monitores com geometria Win32 e DPI-awareness.
-- **Suporte real em Linux (Pop!_OS 24.04):** implementação e validação física de PipeWire, MPRIS2, `lm-sensors` e entrada remota Wayland (`xdg-desktop-portal` / `libei`).
+- **Suporte nativo Wayland (Linux):** entrada remota e captura de mouse via `xdg-desktop-portal` / `libei` em sessões Wayland puras (X11 + PipeWire + MPRIS2 + `hwmon`/`NVML` já validados no Pop!_OS 24.04).
 - **Widgets configuráveis e monitoramento de homelab:** blocos personalizáveis para serviços locais da rede.
 - **Integração com assistentes pessoais / agentes:** visualização de status, notificações e cotas de ferramentas de IA (planejada como futura fase *Hermes*).
 - **Novos dispositivos físicos:** expansão do perfil `CardDeck Physical` além do Cardputer.

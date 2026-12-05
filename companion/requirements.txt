@@ -10,5 +10,6 @@ winrt-runtime>=2.0; sys_platform == "win32"
 winrt-Windows.Foundation>=2.0; sys_platform == "win32"
 winrt-Windows.Media.Control>=2.0; sys_platform == "win32"
 
-# Linux backend (planned: PipeWire/PulseAudio & MPRIS over D-Bus)
-# pulsectl / dbus-next will be added in the Linux backend milestone.
+# Linux backend (PipeWire/PulseAudio mixer & MPRIS2 over D-Bus)
+pulsectl>=24.12.0; sys_platform == "linux"
+dbus-next>=0.2.3; sys_platform == "linux"

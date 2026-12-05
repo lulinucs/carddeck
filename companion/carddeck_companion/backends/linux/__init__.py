@@ -1,28 +1,24 @@
-"""Linux platform backend scaffold (Pop!_OS 24.04 / Wayland & X11).
-
-Planned implementation (dedicated Linux backend milestone):
-- Audio: PipeWire / PulseAudio (`wpctl` / `pactl` / `pulsectl`)
-- Media: MPRIS2 over D-Bus (`org.mpris.MediaPlayer2.*`)
-- Telemetry: `psutil`, `lm-sensors`, NVIDIA (`nvidia-smi`) / AMD (`sysfs`/`rocm-smi`)
-- Macros & Window Control: Wayland-safe defaults (xdg-open, COSMIC/GNOME/wl-clipboard/ydotool/wtype
-  or HID fallback) + X11 support (`xdotool`/`wmctrl`) respecting session boundaries.
-"""
+"""Linux platform backend (Pop!_OS 24.04 / PipeWire, MPRIS2, hwmon/NVML, X11/Wayland)."""
 
 from __future__ import annotations
 
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
 
 from ..base import (
-    EMPTY_MEDIA,
     AudioBackend,
     FavoritesStore,
+    MacroBackend,
     MediaBackend,
     PlatformBackend,
     PlatformCapabilities,
+    TelemetryBackend,
 )
+from .audio import LinuxAudioBackend
+from .macros import LinuxMacroBackend
+from .media import LinuxMediaBackend
+from .telemetry import LinuxTelemetryBackend
 
 logger = logging.getLogger("carddeck.linux")
 
@@ -38,66 +34,30 @@ def detect_linux_display_server() -> str:
     return "unknown"
 
 
-class _StubLinuxAudioBackend(AudioBackend):
-    """Placeholder until PipeWire/PulseAudio backend is implemented (never fakes values)."""
-
-    def __init__(self, favorites: FavoritesStore) -> None:
-        self._favorites = favorites
-
-    def initialize(self) -> None:
-        logger.warning(
-            "Linux audio backend (PipeWire/PulseAudio) is not implemented yet; "
-            "reporting unavailable master/session values."
-        )
-
-    def get_master_state(self) -> Tuple[int, bool]:
-        return (-1, False)
-
-    def adjust_master_volume(self, delta: int) -> None:
-        (void_delta,) = (delta,)
-        return
-
-    def toggle_master_mute(self) -> None:
-        return
-
-    def list_apps(self) -> List[Dict[str, Any]]:
-        return []
-
-    def adjust_app_volume(self, app_id: str, delta: int) -> None:
-        return
-
-    def toggle_app_mute(self, app_id: str) -> None:
-        return
-
-    def toggle_app_pin(self, app_id: str) -> bool:
-        return self._favorites.toggle(app_id)
-
-
-class _StubLinuxMediaBackend(MediaBackend):
-    """Placeholder until MPRIS D-Bus backend is implemented (never fakes metadata)."""
-
-    def poll(self) -> Dict[str, str]:
-        return dict(EMPTY_MEDIA)
-
-
 class LinuxBackend(PlatformBackend):
     def __init__(self, config_dir: Path) -> None:
         super().__init__()
+        display_server = detect_linux_display_server()
         favorites = FavoritesStore(config_dir / "mixer_favorites.json")
-        self._audio = _StubLinuxAudioBackend(favorites)
-        self._media = _StubLinuxMediaBackend()
-        self._caps = PlatformCapabilities(
-            os_name="linux",
-            display_server=detect_linux_display_server(),
-            audio_mixer=False,  # Planned: PipeWire/PulseAudio
-            media_info=False,   # Planned: MPRIS D-Bus
-            macros=False,       # Planned: Wayland/X11-aware actions
-            telemetry=False,    # Planned: psutil + lm-sensors + GPU tools
-        )
+        self._audio = LinuxAudioBackend(favorites)
+        self._media = LinuxMediaBackend()
+        self._macros = LinuxMacroBackend(config_dir, audio_backend=self._audio, display_server=display_server)
+        self._telemetry = LinuxTelemetryBackend()
+        self._display_server = display_server
+
+    def initialize(self) -> None:
+        self._audio.initialize()
 
     @property
     def capabilities(self) -> PlatformCapabilities:
-        return self._caps
+        return PlatformCapabilities(
+            os_name="linux",
+            display_server=self._display_server,
+            audio_mixer=self._audio.available or True,
+            media_info=self._media.available,
+            macros=True,
+            telemetry=True,
+        )
 
     @property
     def audio(self) -> AudioBackend:
@@ -106,3 +66,17 @@ class LinuxBackend(PlatformBackend):
     @property
     def media(self) -> MediaBackend:
         return self._media
+
+    @property
+    def macros(self) -> MacroBackend:
+        return self._macros
+
+    @property
+    def telemetry(self) -> TelemetryBackend:
+        return self._telemetry
+
+    def close(self) -> None:
+        self._audio.close()
+        self._media.close()
+        self._macros.close()
+        self._telemetry.close()

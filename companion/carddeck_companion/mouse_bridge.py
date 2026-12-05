@@ -89,7 +89,10 @@ def create_mouse_capture_backend(cfg: MouseBridgeConfig) -> MouseCaptureBackend:
     if sys.platform.startswith("linux"):
         from .backends.linux.mouse_capture import LinuxMouseCaptureBackend
 
-        return LinuxMouseCaptureBackend()
+        return LinuxMouseCaptureBackend(
+            toggle_hotkey=cfg.toggle_hotkey,
+            emergency_hotkey=cfg.emergency_hotkey,
+        )
     return MouseCaptureBackend()
 
 

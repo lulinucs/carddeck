@@ -6,7 +6,7 @@ Este guia cobre a instalação completa do **CardDeck** a partir do código-font
 
 ### CardDeck Companion (PC)
 - **Windows 10/11 (validado):** Python `3.10+` (testado em Python `3.12`).
-- **Linux (arquitetura preparada, ainda não validada em hardware real):** Python `3.10+` + `systemd --user`.
+- **Linux — Pop!_OS 24.04 / X11 & PipeWire (validado):** Python `3.10+`, `systemd --user`, PipeWire/PulseAudio (`libpulse.so.0` / `pactl`) e X11 (`libX11.so.6` / `libXtst.so.6` para Pocket Remote e Mouse Bridge).
 
 ### Compilação dos APKs Android (opcional — apenas se quiser compilar do zero)
 - **JDK 17** (ex.: Eclipse Temurin / OpenJDK 17).
@@ -72,12 +72,28 @@ Portas utilizadas exclusivamente na rede local:
 - `TCP 47323` — Mouse Bridge (`PC → Tablet`, opcional)
 - `TCP 47324` — Pocket Remote (`Smartphone → PC`, exige permissão por dispositivo)
 
-### Linux (`systemd --user` — experimental, não validado em hardware real)
+### Linux (`systemd --user` — validado no Pop!_OS 24.04 X11 + PipeWire)
 
 ```bash
+# Instalar e iniciar o serviço permanente (com Mouse Bridge opcional via CARDDECK_ARGS):
 ./companion/linux/manage.sh install
+# ou: CARDDECK_ARGS="--enable-mouse-bridge" ./companion/linux/manage.sh install
+
 ./companion/linux/manage.sh status
 ./companion/linux/manage.sh logs
+
+# Liberar portas somente para a rede local no UFW (se ativo):
+sudo ufw allow from 192.168.0.0/16 to any port 47321 proto tcp comment 'CardDeck HTTP'
+sudo ufw allow from 192.168.0.0/16 to any port 47322 proto udp comment 'CardDeck Discovery'
+sudo ufw allow from 192.168.0.0/16 to any port 47323 proto tcp comment 'CardDeck Mouse Bridge'
+sudo ufw allow from 192.168.0.0/16 to any port 47324 proto tcp comment 'CardDeck Pocket Remote'
+
+# Parear smartphone (Pocket) e gerenciar dispositivos:
+./companion/linux/devices.sh pair --allow-remote --name "Meu Smartphone"
+./companion/linux/devices.sh list
+
+# Compilar o APK do Studio no Linux (JDK 17 + Android SDK):
+./tablet/android-kiosk/build.sh
 ```
 
 ---

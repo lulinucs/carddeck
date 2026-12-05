@@ -427,7 +427,10 @@ class RemoteDisplayTests(unittest.TestCase):
     def test_artwork_jpeg_optimization(self) -> None:
         from io import BytesIO
         from PIL import Image
-        from carddeck_companion.backends.windows.media import optimize_artwork_bytes
+        if sys.platform == "win32":
+            from carddeck_companion.backends.windows.media import optimize_artwork_bytes
+        else:
+            from carddeck_companion.backends.linux.media import optimize_artwork_bytes
 
         buf = BytesIO()
         Image.new("RGBA", (640, 640), (40, 120, 200, 255)).save(buf, format="PNG")

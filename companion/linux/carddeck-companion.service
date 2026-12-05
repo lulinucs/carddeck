@@ -1,5 +1,4 @@
-# CardDeck Companion — Linux systemd --user service unit (Pop!_OS 24.04 / Wayland & X11)
-# Prepared cross-platform architecture (NOT yet validated on physical Linux hardware).
+# CardDeck Companion — Linux systemd --user service unit (Pop!_OS 24.04 / X11 & PipeWire)
 # Install with: ./companion/linux/manage.sh install
 
 [Unit]

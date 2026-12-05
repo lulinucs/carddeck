@@ -30,14 +30,45 @@ class BackendArchitectureTests(unittest.TestCase):
             self.assertTrue(reloaded.is_pinned("firefox.exe"))
             self.assertFalse(reloaded.toggle("firefox.exe"))
 
-    def test_linux_backend_scaffold_reports_unavailable_honestly(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            backend = create_backend(Path(tmp), platform_id="linux")
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux-only backend check")
+    def test_linux_backend_factory(self) -> None:
+        repo_cfg = Path(__file__).resolve().parents[1] / "config"
+        backend = create_backend(repo_cfg, platform_id="linux")
+        try:
+            backend.initialize()
             self.assertEqual(backend.capabilities.os_name, "linux")
-            self.assertFalse(backend.capabilities.audio_mixer)
-            self.assertEqual(backend.audio.get_master_state(), (-1, False))
-            self.assertEqual(backend.audio.list_apps(), [])
-            self.assertEqual(backend.media.poll()["st"], "NONE")
+            self.assertTrue(backend.capabilities.macros)
+            self.assertTrue(backend.capabilities.telemetry)
+
+            # Verify authorized macro registry loads pages & rejects unknown IDs
+            pages = backend.macros.get_protocol_pages()
+            self.assertGreaterEqual(len(pages), 1)
+            res = backend.macros.execute("unauthorized_arbitrary_cmd")
+            self.assertFalse(res.ok)
+            self.assertEqual(res.message, "UNKNOWN")
+            # Verify hotkey macro translates to hardware HID chord when allow_hid=True
+            sw = backend.macros.execute("switch_win", allow_hid=True)
+            self.assertTrue(sw.ok)
+            self.assertIsNotNone(sw.hid_chord)
+
+            # Verify real telemetry poll returns valid ranges
+            metrics = backend.telemetry.poll()
+            self.assertIsNotNone(metrics)
+            self.assertGreaterEqual(metrics["cpu"], 0)
+            self.assertGreaterEqual(metrics["ram"], 0)
+            self.assertGreaterEqual(metrics["disk_p"], 0)
+            self.assertIsInstance(metrics["top"], list)
+
+            # Verify audio & media contracts return valid shapes
+            vol, mute = backend.audio.get_master_state()
+            self.assertGreaterEqual(vol, -1)
+            self.assertLessEqual(vol, 100)
+            self.assertIsInstance(mute, bool)
+            self.assertIsInstance(backend.audio.list_apps(), list)
+
+            media = backend.media.poll()
+            self.assertIn(media["st"], ("NONE", "PLAY", "PAUSE", "STOP"))
+        finally:
             backend.close()
 
     @unittest.skipUnless(sys.platform == "win32", "Windows-only backend check")
