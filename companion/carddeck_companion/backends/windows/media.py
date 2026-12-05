@@ -1,4 +1,4 @@
-"""Windows Global System Media Transport Controls (SMTC) Now Playing reader."""
+"""Windows Global System Media Transport Controls (SMTC) Now Playing backend."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ import asyncio
 import logging
 from typing import Dict
 
-logger = logging.getLogger("carddeck.media")
+from ..base import EMPTY_MEDIA, MediaBackend
+
+logger = logging.getLogger("carddeck.windows.media")
 
 try:
     from winrt.windows.media.control import (
@@ -17,9 +19,6 @@ try:
     _WINRT_AVAILABLE = True
 except Exception:
     _WINRT_AVAILABLE = False
-
-
-_EMPTY_MEDIA: Dict[str, str] = {"st": "NONE", "title": "", "artist": "", "app": ""}
 
 
 def _normalize_source_app(aumid: str) -> str:
@@ -49,7 +48,7 @@ def _normalize_source_app(aumid: str) -> str:
     return aumid[:14]
 
 
-class WindowsMediaInfo:
+class WindowsMediaBackend(MediaBackend):
     """Polls Windows SMTC for real track/artist/app/playback status when available."""
 
     def __init__(self) -> None:
@@ -58,6 +57,10 @@ class WindowsMediaInfo:
         self._manager = None
         if self._available:
             self._loop = asyncio.new_event_loop()
+
+    @property
+    def available(self) -> bool:
+        return self._available
 
     def close(self) -> None:
         if self._loop is not None:
@@ -71,11 +74,11 @@ class WindowsMediaInfo:
         if self._manager is None:
             self._manager = await SessionManager.request_async()
         if self._manager is None:
-            return dict(_EMPTY_MEDIA)
+            return dict(EMPTY_MEDIA)
 
         session = self._manager.get_current_session()
         if session is None:
-            return dict(_EMPTY_MEDIA)
+            return dict(EMPTY_MEDIA)
 
         playback_info = session.get_playback_info()
         status_enum = playback_info.playback_status if playback_info else None
@@ -103,10 +106,10 @@ class WindowsMediaInfo:
 
     def poll(self) -> Dict[str, str]:
         if not self._available or self._loop is None:
-            return dict(_EMPTY_MEDIA)
+            return dict(EMPTY_MEDIA)
         try:
             return self._loop.run_until_complete(self._poll_async())
         except Exception as exc:
             logger.debug("SMTC poll skipped: %s", exc)
             self._manager = None
-            return dict(_EMPTY_MEDIA)
+            return dict(EMPTY_MEDIA)

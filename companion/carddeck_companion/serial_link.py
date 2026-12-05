@@ -26,11 +26,13 @@ def find_carddeck_ports(explicit_port: str = "") -> List[str]:
 
     for info in list_ports.comports():
         hwid = (info.hwid or "").upper()
+        location = (getattr(info, "location", "") or "").upper()
         if info.vid == ESPRESSIF_VID and info.pid == ESPRESSIF_PID:
-            # TinyUSB Composite CDC uses MI_01; ROM bootloader JTAG/Serial uses MI_00
-            if "MI_01" in hwid:
+            # TinyUSB Composite CDC uses interface 1 (Windows: MI_01, Linux: :1.1);
+            # ESP32-S3 ROM bootloader USB-Serial/JTAG uses interface 0 (MI_00 / :1.0).
+            if "MI_01" in hwid or ":1.1" in location or ":1.1" in hwid:
                 preferred.append(info.device)
-            elif "MI_00" not in hwid:
+            elif "MI_00" not in hwid and ":1.0" not in location and ":1.0" not in hwid:
                 fallback.append(info.device)
 
     return preferred + fallback

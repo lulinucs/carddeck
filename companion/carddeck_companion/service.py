@@ -1,4 +1,4 @@
-"""Main background loop for the CardDeck Windows Companion service."""
+"""Main background loop for the OS-agnostic CardDeck Companion service."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from .audio_mixer import WindowsAudioMixer
-from .media_info import WindowsMediaInfo
+from .backends import create_backend
+from .backends.base import EMPTY_MEDIA, PlatformBackend
 from .protocol import build_state_message
 from .serial_link import CardDeckSerialLink
 
@@ -23,13 +23,17 @@ LOOP_SLEEP_S = 0.025
 
 
 class CompanionService:
-    """Bridges Windows audio/media APIs and CardDeck over USB CDC."""
+    """Bridges an OS-specific PlatformBackend and CardDeck over USB CDC."""
 
-    def __init__(self, explicit_port: str = "", config_dir: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        explicit_port: str = "",
+        config_dir: Optional[Path] = None,
+        backend: Optional[PlatformBackend] = None,
+    ) -> None:
         if config_dir is None:
             config_dir = Path(__file__).resolve().parents[2] / "config"
-        self._mixer = WindowsAudioMixer(config_dir / "mixer_favorites.json")
-        self._media = WindowsMediaInfo()
+        self._backend = backend if backend is not None else create_backend(config_dir)
         self._link = CardDeckSerialLink(explicit_port=explicit_port)
         self._running = False
 
@@ -42,14 +46,14 @@ class CompanionService:
         self._master_vol = -1
         self._master_mute = False
         self._apps: list[Dict[str, Any]] = []
-        self._now_playing: Dict[str, str] = {"st": "NONE", "title": "", "artist": "", "app": ""}
+        self._now_playing: Dict[str, str] = dict(EMPTY_MEDIA)
 
     def _poll_audio(self) -> None:
-        self._master_vol, self._master_mute = self._mixer.get_master_state()
-        self._apps = self._mixer.list_apps()
+        self._master_vol, self._master_mute = self._backend.audio.get_master_state()
+        self._apps = self._backend.audio.list_apps()
 
     def _poll_media(self) -> None:
-        self._now_playing = self._media.poll()
+        self._now_playing = self._backend.media.poll()
 
     def _push_state(self, force: bool = False) -> None:
         if not self._link.is_open:
@@ -94,13 +98,13 @@ class CompanionService:
         if msg_type == "master_vol":
             delta = msg.get("delta")
             if isinstance(delta, (int, float)) and -100 <= delta <= 100:
-                self._mixer.adjust_master_volume(int(delta))
+                self._backend.audio.adjust_master_volume(int(delta))
                 self._poll_audio()
                 self._push_state(force=True)
             return
 
         if msg_type == "master_mute":
-            self._mixer.toggle_master_mute()
+            self._backend.audio.toggle_master_mute()
             self._poll_audio()
             self._push_state(force=True)
             return
@@ -109,7 +113,7 @@ class CompanionService:
             app_id = msg.get("id")
             delta = msg.get("delta")
             if isinstance(app_id, str) and isinstance(delta, (int, float)) and -100 <= delta <= 100:
-                self._mixer.adjust_app_volume(app_id, int(delta))
+                self._backend.audio.adjust_app_volume(app_id, int(delta))
                 self._poll_audio()
                 self._push_state(force=True)
             return
@@ -117,7 +121,7 @@ class CompanionService:
         if msg_type == "app_mute":
             app_id = msg.get("id")
             if isinstance(app_id, str):
-                self._mixer.toggle_app_mute(app_id)
+                self._backend.audio.toggle_app_mute(app_id)
                 self._poll_audio()
                 self._push_state(force=True)
             return
@@ -125,7 +129,7 @@ class CompanionService:
         if msg_type == "app_pin":
             app_id = msg.get("id")
             if isinstance(app_id, str):
-                pinned = self._mixer.toggle_app_pin(app_id)
+                pinned = self._backend.audio.toggle_app_pin(app_id)
                 logger.info("App %s %s", app_id, "pinned" if pinned else "unpinned")
                 self._poll_audio()
                 self._push_state(force=True)
@@ -135,7 +139,7 @@ class CompanionService:
 
     def run(self) -> None:
         self._running = True
-        self._mixer.init_com()
+        self._backend.initialize()
 
         def _stop(_signum: int, _frame: Any) -> None:
             self._running = False
@@ -175,5 +179,5 @@ class CompanionService:
                 time.sleep(LOOP_SLEEP_S)
         finally:
             self._link.close()
-            self._media.close()
+            self._backend.close()
             logger.info("CardDeck Companion stopped.")

@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import logging
-from pathlib import Path
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Tuple
 
 import comtypes
 from comtypes import COMError
 from pycaw.pycaw import AudioUtilities
 
-logger = logging.getLogger("carddeck.audio")
+from ..base import AudioBackend, FavoritesStore
 
-# Friendly display names for common Windows audio processes
+logger = logging.getLogger("carddeck.windows.audio")
+
 _PRETTY_NAMES = {
     "firefox.exe": "Firefox",
     "chrome.exe": "Chrome",
@@ -45,17 +44,15 @@ def _pretty_app_name(app_id: str) -> str:
     return stem[0].upper() + stem[1:]
 
 
-class WindowsAudioMixer:
-    """Controls Windows master volume and dynamic per-app audio sessions."""
+class WindowsAudioBackend(AudioBackend):
+    """Controls Windows master volume and dynamic per-app audio sessions via pycaw."""
 
-    def __init__(self, favorites_path: Path) -> None:
-        self._favorites_path = favorites_path
-        self._pinned: Set[str] = set()
+    def __init__(self, favorites: FavoritesStore) -> None:
+        self._favorites = favorites
         self._endpoint = None
         self._com_initialized = False
-        self._load_favorites()
 
-    def init_com(self) -> None:
+    def initialize(self) -> None:
         if not self._com_initialized:
             comtypes.CoInitialize()
             self._com_initialized = True
@@ -71,24 +68,6 @@ class WindowsAudioMixer:
         except Exception as exc:
             logger.warning("Failed to acquire Windows audio endpoint: %s", exc)
             self._endpoint = None
-
-    def _load_favorites(self) -> None:
-        try:
-            if self._favorites_path.exists():
-                data = json.loads(self._favorites_path.read_text(encoding="utf-8"))
-                raw = data.get("pinned_apps", [])
-                if isinstance(raw, list):
-                    self._pinned = {str(item).strip().lower() for item in raw if str(item).strip()}
-        except Exception as exc:
-            logger.warning("Could not read mixer favorites (%s): %s", self._favorites_path, exc)
-
-    def _save_favorites(self) -> None:
-        try:
-            self._favorites_path.parent.mkdir(parents=True, exist_ok=True)
-            payload = {"pinned_apps": sorted(self._pinned)}
-            self._favorites_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        except Exception as exc:
-            logger.warning("Could not save mixer favorites (%s): %s", self._favorites_path, exc)
 
     def get_master_state(self) -> Tuple[int, bool]:
         if self._endpoint is None:
@@ -149,7 +128,6 @@ class WindowsAudioMixer:
                     app_id = "system"
                 results.append((app_id, sav))
             except Exception:
-                # Process may have exited between enumeration and access
                 continue
         return results
 
@@ -169,15 +147,13 @@ class WindowsAudioMixer:
                     "name": _pretty_app_name(app_id),
                     "vol": vol,
                     "mute": mute,
-                    "pin": app_id in self._pinned,
+                    "pin": self._favorites.is_pinned(app_id),
                 }
             else:
-                # Aggregate multiple streams from same app cleanly
                 grouped[app_id]["vol"] = max(grouped[app_id]["vol"], vol)
                 grouped[app_id]["mute"] = grouped[app_id]["mute"] and mute
 
         apps = list(grouped.values())
-        # Sort: pinned favorites first, then regular apps alphabetically, "system" last
         apps.sort(key=lambda a: (0 if a["pin"] else (2 if a["id"] == "system" else 1), a["name"].lower()))
         return apps
 
@@ -213,14 +189,4 @@ class WindowsAudioMixer:
             logger.warning("Error toggling mute for %s: %s", target_id, exc)
 
     def toggle_app_pin(self, app_id: str) -> bool:
-        target_id = app_id.strip().lower()
-        if not target_id:
-            return False
-        if target_id in self._pinned:
-            self._pinned.remove(target_id)
-            pinned = False
-        else:
-            self._pinned.add(target_id)
-            pinned = True
-        self._save_favorites()
-        return pinned
+        return self._favorites.toggle(app_id)

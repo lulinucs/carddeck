@@ -4,44 +4,36 @@
 
 - **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
 - **Fase 2 — Wireless (BLE HID):** concluída e validada fisicamente.
-- **Fase 3 — Audio Mixer & Companion (`v0.3.0`):** implementada, compilada (0 avisos), gravada no Cardputer com auto-reflash via `COM5` e conectada em tempo real ao serviço Python companion (`CardDeck handshake: board=M5Cardputer fw=0.3.0`) — **aguardando validação física do mixer e metadados de reprodução pelo usuário**.
+- **Fase 3 — Audio Mixer & Companion (`v0.3.0`):** concluída e **validada fisicamente** pelo usuário (volume real, Now Playing SMTC e mixer por aplicativo com favoritos).
+- **Refatoração Multiplataforma (Windows + Linux / Pop!_OS 24.04):** concluída no serviço companion mantendo firmware único agnóstico de SO e protocolo v1 idêntico, sem regressão no Windows.
+- **Próxima fase:** **Fase 4 — Macros e System Monitor** (implementando sobre os contratos de `backends/base.py`).
 - **Hardware confirmado em runtime:** `M5Cardputer` original (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash GigaDevice QIO, MAC `c0:4e:30:11:83:18`).
 - **Backup de fábrica:** `backups/cardputer_factory_8mb.bin` (8.388.608 bytes, não versionado), verificado via SHA-256 e `esptool.py verify_flash`. Guia em `docs/BACKUP_RESTORE.md`.
 
 ## Decisões Técnicas Registradas
 
-1. **Stack e versões fixadas (`firmware/platformio.ini`):**
-   - `platform = espressif32 @ 7.1.3` (`framework-arduinoespressif32 2.0.17`, `board = m5stack-stamps3`, `default_8MB.csv`, `qio`, `upload_speed = 115200`).
-   - `m5stack/M5Cardputer @ 1.1.1`, `m5stack/M5Unified @ 0.3.1`, `m5stack/M5GFX @ 0.3.1`, `z3t0/IRremote @ 5.0.0`, `bblanchon/ArduinoJson @ 7.3.1`.
-   - Bibliotecas nativas do core: `USB`, `BLE` (`BLEHIDDevice`) e `Preferences` (NVS).
-2. **Protocolo Companion v1 (`docs/PROTOCOL.md`, `firmware/src/comms/companion_link.cpp`, `companion/`):**
-   - NDJSON versionado (`v=1`, limite 2048 B) sobre USB CDC (`COM5`, interface `MI_01`), coexistindo com USB HID.
-   - `DTR=True, RTS=False` em `115200` bps ativa `tud_cdc_n_connected()` no TinyUSB sem acionar reset de bootloader.
-   - Timeout de `6 s` no firmware limpa imediatamente dados em cache caso o companion seja fechado ou o cabo desconectado.
-3. **Serviço Companion Python (`companion/carddeck_companion/`):**
-   - Ambiente isolado em `companion/.venv` (Python 3.12): `pycaw` (volume geral + sessões de áudio agrupadas por processo), `pyserial` (autodetecção de `MI_01` + reconexão) e `winrt-Windows.Media.Control` (metadados SMTC ao vivo).
-   - Favoritos fixados persistidos em `config/mixer_favorites.json`.
-   - Validação de esquema em todas as mensagens; nenhuma execução arbitrária de comandos permitida.
-4. **Wireless BLE HID & Persistência (`v0.2.0`):**
-   - Seleção explícita `USB` ↔ `BLE` (`Fn + T`/`Fn + B`) sem duplicação de comandos; bonding seguro e `Fn + X` (2×) para limpar bonds; brilho e transporte salvos em NVS.
+1. **Firmware único e agnóstico de SO (`firmware/`):**
+   - `espressif32 @ 7.1.3` (`framework-arduinoespressif32 2.0.17`, `m5stack-stamps3`, `upload_speed = 115200`), `M5Cardputer @ 1.1.1`, `M5Unified @ 0.3.1`, `M5GFX @ 0.3.1`, `IRremote @ 5.0.0`, `ArduinoJson @ 7.3.1`.
+   - O firmware não contém nenhuma lógica específica de Windows ou Linux — opera exclusivamente sobre USB/BLE HID padrão e NDJSON v1 (`docs/PROTOCOL.md`).
+2. **Arquitetura Companion Multiplataforma (`docs/ARCHITECTURE.md`):**
+   - Camada comum (`protocol.py`, `serial_link.py`, `service.py`, `backends/base.py`, `backends/__init__.py`) com detecção automática de plataforma (`sys.platform`).
+   - `serial_link.py` suporta autodetecção da interface TinyUSB CDC em Windows (`MI_01`) e Linux (`:1.1` / `/dev/ttyACM*`).
+   - `backends/windows/`: ativo (`pycaw` + WinRT SMTC); receberá macros e telemetria na Fase 4.
+   - `backends/linux/`: scaffold pronto com detecção de sessão Wayland/X11 e retorno honesto de indisponibilidade, aguardando a etapa dedicada do backend Linux (PipeWire/PulseAudio, MPRIS D-Bus, `psutil`/`lm-sensors`/GPU e macros compatíveis com Wayland/X11 no Pop!_OS 24.04).
+   - `companion/requirements.txt` usa marcadores PEP 508 (`; sys_platform == "win32"`) para instalação limpa em ambos os SOs.
+3. **Protocolo Companion v1 (`docs/PROTOCOL.md`):**
+   - NDJSON v1 sobre USB CDC (`DTR=True, RTS=False` em `115200` bps), limite 2048 B, timeout 6 s no firmware, validação de esquema e nenhuma execução arbitrária de comandos.
 
 ## Testes Realizados
 
 - [x] Backup 8 MB + `esptool verify_flash` (`verify OK`).
-- [x] Fase 1 (CardDeck Core) e Fase 2 (BLE HID) validadas fisicamente.
-- [x] Testes unitários do protocolo v1 (`tests/test_protocol.py` — 4/4 OK).
-- [x] Compilação limpa Fase 3 (RAM: 20,0% — 65.404 B; Flash: 36,4% — 1.216.249 B).
-- [x] Gravação automática via `COM5` (`1200bps` → `COM3`, 1126,8 kbit/s, hash verificado).
-- [x] Handshake bidirecional ao vivo verificado no daemon companion (`board=M5Cardputer fw=0.3.0` em `COM5`).
-- [ ] Validação física da Fase 3 com o usuário: `PC:OK` na barra superior, volume real + faixa/artista em `1: MEDIA`, seleção e controle individual de apps + mute + fixar favorito (`*`) em `2: MIXER`.
+- [x] Fase 1 (CardDeck Core), Fase 2 (BLE HID) e Fase 3 (Audio Mixer + Now Playing) validadas fisicamente no Cardputer + Windows.
+- [x] Testes unitários do protocolo v1 e arquitetura multiplataforma (`tests/test_protocol.py` + `tests/test_backends.py` — 8/8 OK).
+- [x] Compilação limpa `v0.3.0` (RAM: 20,0% — 65.404 B; Flash: 36,4% — 1.216.249 B).
+- [x] Companion refatorado reiniciado e validado ao vivo em `COM5` (`board=M5Cardputer fw=0.3.0`).
 
-## Problemas Encontrados e Soluções
+## Roadmap Atualizado
 
-- **TinyUSB CDC TX silencioso sem DTR:** `USBCDC::write()` exige `tud_cdc_n_connected()` (`DTR=True`); ajustado `serial_link.py` para `dtr=True, rts=False`, habilitando fluxo bidirecional sem acionar bootloader.
-- **Loop de `hello` entre companion e firmware:** removido o reenvio de `hello` ao receber `hello` no companion (responde diretamente com `state`), resultando em handshake único limpo.
-- **Ruído de logs do `comtypes` em `--verbose`:** silenciado `logging.getLogger("comtypes")` para `WARNING`.
-
-## Próximos Passos
-
-1. Validar fisicamente a **Fase 3 (Audio Mixer + Now Playing)** com o usuário (serviço companion já rodando em segundo plano).
-2. Somente após validação da Fase 3: iniciar **Fase 4 — Macros e System Monitor** (macros autorizadas via `config/macros.json` com múltiplas páginas + telemetria real do PC via `psutil` / sensores disponíveis na tela `4: SYSTEM`).
+1. **Fase 4 — Macros e System Monitor (Windows):** macros autorizadas em `config/macros.json` com múltiplas páginas + telemetria real (`psutil`, GPU/sensores disponíveis) integrados aos contratos `MacroBackend` e `TelemetryBackend`.
+2. **Fase 4B — Backend Linux (Pop!_OS 24.04):** implementação completa de `backends/linux/` (PipeWire/PulseAudio, MPRIS D-Bus, `psutil` + `lm-sensors` + GPU, macros compatíveis com Wayland/COSMIC e X11).
+3. **Fase 5 — Hermes:** painel de agentes, cotas e notificações.

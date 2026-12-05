@@ -1,22 +1,24 @@
 # CardDeck
 
-Central física de controle multimídia, mixer de áudio, macros e monitoramento para **M5Stack Cardputer (ESP32-S3)**, com interface inspirada em equipamentos eletrônicos vintage e terminais fósforo-verde/âmbar (240 × 135 px).
+Central física **multiplataforma (Windows e Linux / Pop!_OS 24.04)** de controle multimídia, mixer de áudio, macros e monitoramento para **M5Stack Cardputer (ESP32-S3)**, com firmware único agnóstico de SO e interface retrô fósforo-verde/âmbar (240 × 135 px).
 
-## Estado Atual — Fase 3 (Audio Mixer & Companion — `v0.3.0`)
+## Estado Atual — Fase 3 validada + Arquitetura Multiplataforma (`v0.3.0`)
 
-- **Fases 1 e 2 validadas fisicamente** e **Fase 3 (`v0.3.0`) gravada e conectada ao serviço companion** no M5Stack Cardputer (`M5Cardputer` original, ESP32-S3 QFN56 rev v0.2, 8 MB Flash).
+- **Fases 1, 2 e 3 validadas fisicamente** no M5Stack Cardputer (`M5Cardputer` original, ESP32-S3 QFN56 rev v0.2, 8 MB Flash).
 - **Backup integral de fábrica (8 MB)** salvo localmente e validado por SHA-256 + `esptool verify_flash` (instruções em [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)).
-- **Serviço Companion para Windows (`companion/`):**
-  - Python leve com ambiente virtual isolado (`pycaw`, `pyserial`, `winrt-Windows.Media.Control`).
-  - Comunicação bidirecional versionada **NDJSON v1** sobre USB CDC ([docs/PROTOCOL.md](docs/PROTOCOL.md)), com autodetecção da porta (`VID_303A&PID_1001&MI_01`), reconexão automática e timeout de segurança (6 s).
-  - Volume geral real + lista dinâmica de aplicativos com sessões de áudio no Windows (agrupados por processo) + favoritos fixáveis em [config/mixer_favorites.json](config/mixer_favorites.json) + metadados reais de reprodução (Windows SMTC).
+- **Firmware único independente de SO (`firmware/`):**
+  - Comunicação HID padrão (**USB HID** e **Bluetooth LE HID**) e protocolo bidirecional **NDJSON v1** idêntico entre Windows e Linux ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
+- **Serviço Companion multiplataforma (`companion/`):**
+  - Camada comum (protocolo v1, descoberta/reconexão serial USB CDC Windows + Linux, loop de serviço e favoritos) + backends por SO com detecção automática ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+  - **Backend Windows (ativo):** `pycaw` para volume geral + mixer por aplicativo, `winrt-Windows.Media.Control` (SMTC) para Now Playing.
+  - **Backend Linux / Pop!_OS 24.04 (arquitetura pronta):** detecção de sessão Wayland/X11 e contratos preparados para PipeWire/PulseAudio, MPRIS via D-Bus, `psutil`/`lm-sensors`/GPU e macros compatíveis com Wayland e X11.
 - **Seleção explícita de transporte HID (`Fn + T` ou `Fn + B`):**
   - `USB HID` (padrão) ou `BLE HID` (`CardDeck`, bonding seguro com reconexão automática e remoção via `Fn + X` 2×), sem duplicação de comandos.
 - **Cinco modos navegáveis** (sprite double-buffered 240 × 135, verde fósforo + âmbar):
-  - `1: MEDIA` — controle multimídia HID + **volume real do Windows** + **música, artista, app e estado de reprodução ao vivo** (quando conectado ao companion)
-  - `2: MIXER` — **mixer interativo ao vivo** do volume geral e de cada aplicativo do Windows, com barras segmentadas, porcentagens reais, mute individual e favoritos fixados (`*`)
+  - `1: MEDIA` — controle multimídia HID + **volume real do sistema** + **música, artista, app e estado de reprodução ao vivo** (quando conectado ao companion)
+  - `2: MIXER` — **mixer interativo ao vivo** do volume geral e de cada aplicativo com áudio ativo, com barras segmentadas, porcentagens reais, mute individual e favoritos fixados (`*`)
   - `3: MACROS` — grade reservada (Fase 4 — requer configuração local)
-  - `4: SYSTEM` — telemetria do PC marcada como `N/A` (Fase 4) + diagnósticos reais ao vivo do Cardputer (`HW`, bateria, transporte, BLE bonds, `PC:OK/--`, brilho e uptime)
+  - `4: SYSTEM` — telemetria do host marcada como `N/A` (Fase 4) + diagnósticos reais ao vivo do Cardputer (`HW`, bateria, transporte, BLE bonds, `PC:OK/--`, brilho e uptime)
   - `5: HERMES` — painel reservado em standby (Fase 5 — sem credenciais ou dados fictícios)
 
 ## Mapa de Teclas (Fase 3)
@@ -52,20 +54,31 @@ Central física de controle multimídia, mixer de áudio, macros e monitoramento
 
 ```text
 CardDeck/
-├── firmware/           # Projeto PlatformIO (C++ / Arduino ESP32 / M5Cardputer / M5GFX)
+├── firmware/                   # Firmware único e agnóstico de SO (PlatformIO / C++ / M5Cardputer)
 │   ├── platformio.ini
 │   └── src/
 │       ├── main.cpp
-│       ├── core/       # Configurações e estado global da aplicação
-│       ├── hardware/   # Inicialização da placa, bateria, energia e scanner/keymap 4x14
-│       ├── comms/      # Transporte USB HID + CDC isolado
-│       └── ui/         # Paleta retrô, renderizador double-buffered e telas dos 5 modos
-├── companion/          # Reservado para o serviço Python Windows (Fase 3+)
-├── config/             # Reservado para perfis/macros locais (Fase 4+)
-├── docs/               # Documentação técnica e guia de backup/restauração
-├── tests/              # Reservado para testes automatizados
-├── backups/            # Apenas checksums versionados (binários ignorados no Git)
-└── PROGRESS.md         # Registro de decisões, progresso e próximos passos
+│       ├── core/               # Configurações, persistência NVS e estado global
+│       ├── hardware/           # Placa, bateria, energia e scanner/keymap 4x14
+│       ├── comms/              # USB HID + CDC, BLE HID e cliente NDJSON v1
+│       └── ui/                 # Tema retrô, renderizador double-buffered e telas dos 5 modos
+├── companion/                  # Serviço Companion Python multiplataforma
+│   ├── requirements.txt        # Dependências comuns + marcadores por plataforma
+│   ├── run.ps1                 # Lançador Windows (primeiro ou segundo plano)
+│   └── carddeck_companion/
+│       ├── protocol.py         # Protocolo NDJSON v1 (idêntico entre SOs)
+│       ├── serial_link.py      # Autodetecção USB CDC (Windows COMx + Linux /dev/ttyACM*)
+│       ├── service.py          # Loop comum agnóstico de SO
+│       └── backends/
+│           ├── __init__.py     # Detecção automática de plataforma
+│           ├── base.py         # Interfaces comuns + FavoritesStore
+│           ├── windows/        # pycaw + SMTC (+ macros/telemetria na Fase 4)
+│           └── linux/          # Scaffold Pop!_OS 24.04 (PipeWire, MPRIS, Wayland/X11)
+├── config/                     # Favoritos do mixer e configurações locais de macros
+├── docs/                       # ARCHITECTURE.md, PROTOCOL.md e BACKUP_RESTORE.md
+├── tests/                      # Testes unitários do protocolo e backends
+├── backups/                    # Apenas checksums versionados (binários ignorados no Git)
+└── PROGRESS.md                 # Registro de decisões, progresso e próximos passos
 ```
 
 ## Compilação e Gravação
@@ -81,7 +94,8 @@ cd firmware
 ## Roadmap
 
 - **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
-- **Fase 2 — Wireless:** concluída e validada fisicamente.
-- **Fase 3 — Audio Mixer:** implementada, gravada e handshake USB CDC validado (`v0.3.0` — aguardando validação física do mixer/now-playing).
-- **Fase 4 — Macros e System Monitor:** macros por arquivo de configuração local e telemetria real (`psutil`).
+- **Fase 2 — Wireless (BLE HID):** concluída e validada fisicamente.
+- **Fase 3 — Audio Mixer & Companion (Windows) + Arquitetura Multiplataforma:** concluída e validada fisicamente (`v0.3.0`).
+- **Fase 4 — Macros e System Monitor (Windows):** macros autorizadas via arquivo de configuração local (múltiplas páginas) e telemetria real (`psutil` + sensores/GPU disponíveis), sobre a interface de backends multiplataforma.
+- **Fase 4B — Backend Linux (Pop!_OS 24.04 / Wayland & X11):** implementação completa de `backends/linux/` (PipeWire/PulseAudio, MPRIS D-Bus, `psutil` + `lm-sensors` + GPU e macros respeitando Wayland/X11), mantendo o mesmo protocolo v1 e firmware único.
 - **Fase 5 — Hermes:** integração com painel de agentes, cotas e notificações.

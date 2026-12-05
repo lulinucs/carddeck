@@ -1,0 +1,54 @@
+"""Unit tests for multiplatform companion backend detection and contracts."""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "companion"))
+
+from carddeck_companion.backends import create_backend, detect_platform_name  # noqa: E402
+from carddeck_companion.backends.base import FavoritesStore  # noqa: E402
+
+
+class BackendArchitectureTests(unittest.TestCase):
+    def test_platform_detection(self) -> None:
+        self.assertEqual(detect_platform_name("win32"), "windows")
+        self.assertEqual(detect_platform_name("linux"), "linux")
+        self.assertEqual(detect_platform_name("linux2"), "linux")
+
+    def test_favorites_store_persists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mixer_favorites.json"
+            store = FavoritesStore(path)
+            self.assertFalse(store.is_pinned("firefox.exe"))
+
+            self.assertTrue(store.toggle("Firefox.exe"))
+            self.assertTrue(store.is_pinned("firefox.exe"))
+
+            reloaded = FavoritesStore(path)
+            self.assertTrue(reloaded.is_pinned("firefox.exe"))
+            self.assertFalse(reloaded.toggle("firefox.exe"))
+
+    def test_linux_backend_scaffold_reports_unavailable_honestly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            backend = create_backend(Path(tmp), platform_id="linux")
+            self.assertEqual(backend.capabilities.os_name, "linux")
+            self.assertFalse(backend.capabilities.audio_mixer)
+            self.assertEqual(backend.audio.get_master_state(), (-1, False))
+            self.assertEqual(backend.audio.list_apps(), [])
+            self.assertEqual(backend.media.poll()["st"], "NONE")
+            backend.close()
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows-only backend check")
+    def test_windows_backend_factory(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            backend = create_backend(Path(tmp), platform_id="win32")
+            self.assertEqual(backend.capabilities.os_name, "windows")
+            self.assertEqual(backend.capabilities.display_server, "win32")
+            self.assertTrue(backend.capabilities.audio_mixer)
+            backend.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
