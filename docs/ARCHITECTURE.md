@@ -13,7 +13,8 @@ O **CardDeck** foi projetado com **separação estrita entre o firmware embarcad
    - **Camada comum (agnóstica de SO):**
      - `protocol.py`: serialização, validação e sanitização ASCII do protocolo v1.
      - `serial_link.py`: autodetecção multiplataforma da interface TinyUSB CDC (`VID 303A:1001`, `MI_01` no Windows e `:1.1` / `/dev/ttyACM*` no Linux), reconexão automática e leitura não-bloqueante.
-     - `service.py`: loop principal, polling, difusão de estado em mudanças/keepalive e despacho de comandos para o backend ativo.
+     - `ble_link.py`: transporte bidirecional **BLE GATT Companion (NUS)** via `bleak` (WinRT no Windows + BlueZ no Linux), ativado automaticamente quando o cabo USB é desconectado — zero Wi-Fi, IP ou DNS.
+     - `service.py`: loop principal, troca automática USB CDC ↔ BLE GATT, polling, difusão de estado e despacho de comandos para o backend ativo.
      - `backends/base.py`: contratos abstratos (`AudioBackend`, `MediaBackend`, `MacroBackend`, `TelemetryBackend`, `PlatformBackend`) e persistência compartilhada (`FavoritesStore`).
      - `backends/__init__.py`: detecção automática de plataforma (`create_backend`) baseada em `sys.platform`.
    - **Backends específicos por SO (`backends/windows/` e `backends/linux/`):**

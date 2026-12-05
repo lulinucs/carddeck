@@ -1,4 +1,4 @@
-"""Main background loop for the OS-agnostic CardDeck Companion service."""
+"""Main background loop for the OS-agnostic CardDeck Companion service (USB CDC + BLE GATT)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 
 from .backends import create_backend
 from .backends.base import EMPTY_MEDIA, PlatformBackend
+from .ble_link import CardDeckBleLink
 from .protocol import (
     build_macro_ack,
     build_macros_message,
@@ -30,7 +31,7 @@ LOOP_SLEEP_S = 0.025
 
 
 class CompanionService:
-    """Bridges an OS-specific PlatformBackend and CardDeck over USB CDC."""
+    """Bridges an OS-specific PlatformBackend and CardDeck over USB CDC or BLE GATT."""
 
     def __init__(
         self,
@@ -41,7 +42,9 @@ class CompanionService:
         if config_dir is None:
             config_dir = Path(__file__).resolve().parents[2] / "config"
         self._backend = backend if backend is not None else create_backend(config_dir)
-        self._link = CardDeckSerialLink(explicit_port=explicit_port)
+        self._usb = CardDeckSerialLink(explicit_port=explicit_port)
+        self._ble = CardDeckBleLink()
+        self._active_transport_name = ""
         self._running = False
 
         self._last_payload: Optional[bytes] = None
@@ -57,6 +60,13 @@ class CompanionService:
         self._apps: list[Dict[str, Any]] = []
         self._now_playing: Dict[str, str] = dict(EMPTY_MEDIA)
 
+    def _active_link(self) -> Optional[Any]:
+        if self._usb.is_open:
+            return self._usb
+        if self._ble.is_open:
+            return self._ble
+        return None
+
     def _poll_audio(self) -> None:
         self._master_vol, self._master_mute = self._backend.audio.get_master_state()
         self._apps = self._backend.audio.list_apps()
@@ -65,7 +75,8 @@ class CompanionService:
         self._now_playing = self._backend.media.poll()
 
     def _push_state(self, force: bool = False) -> None:
-        if not self._link.is_open:
+        link = self._active_link()
+        if link is None:
             return
         payload = build_state_message(
             self._master_vol,
@@ -75,42 +86,51 @@ class CompanionService:
         )
         now = time.monotonic()
         if force or payload != self._last_payload or (now - self._last_push) >= KEEPALIVE_PUSH_INTERVAL_S:
-            if self._link.send_raw(payload):
+            if link.send_raw(payload):
                 self._last_payload = payload
                 self._last_push = now
 
     def _push_macros(self) -> None:
-        if not self._link.is_open:
+        link = self._active_link()
+        if link is None:
             return
         pages = self._backend.macros.get_protocol_pages()
-        self._link.send_raw(build_macros_message(pages))
+        link.send_raw(build_macros_message(pages))
 
     def _push_telemetry(self) -> None:
-        if not self._link.is_open:
+        link = self._active_link()
+        if link is None:
             return
         metrics = self._backend.telemetry.poll()
         if metrics is not None:
-            self._link.send_raw(build_sys_message(metrics))
+            link.send_raw(build_sys_message(metrics))
 
     def _push_full_sync(self) -> None:
         self._poll_audio()
         self._poll_media()
         self._push_state(force=True)
+        time.sleep(0.03)
         self._backend.macros.reload_if_changed()
         self._push_macros()
+        time.sleep(0.03)
         self._push_telemetry()
 
-    def _handle_command(self, msg: Dict[str, Any]) -> None:
+    def _handle_command(self, link: Any, msg: Dict[str, Any]) -> None:
         msg_type = msg.get("t")
         logger.debug("RX <- %s", msg)
 
         if msg_type == "hello":
             fw = str(msg.get("fw", ""))
             board = str(msg.get("board", ""))
-            if fw != self._link.device_fw or board != self._link.device_board:
-                self._link.device_fw = fw
-                self._link.device_board = board
-                logger.info("CardDeck handshake: board=%s fw=%s", board or "?", fw or "?")
+            if fw != link.device_fw or board != link.device_board:
+                link.device_fw = fw
+                link.device_board = board
+                logger.info(
+                    "CardDeck handshake (%s): board=%s fw=%s",
+                    self._active_transport_name or "link",
+                    board or "?",
+                    fw or "?",
+                )
             self._push_full_sync()
             return
 
@@ -166,7 +186,7 @@ class CompanionService:
             if isinstance(macro_id, str) and macro_id.strip():
                 ok, status_msg = self._backend.macros.execute(macro_id.strip())
                 logger.info("Macro '%s' -> ok=%s (%s)", macro_id, ok, status_msg)
-                self._link.send_raw(build_macro_ack(macro_id, ok, status_msg))
+                link.send_raw(build_macro_ack(macro_id, ok, status_msg))
             return
 
         logger.debug("Ignoring unsupported command type: %s", msg_type)
@@ -174,6 +194,7 @@ class CompanionService:
     def run(self) -> None:
         self._running = True
         self._backend.initialize()
+        self._ble.start()
 
         def _stop(_signum: int, _frame: Any) -> None:
             self._running = False
@@ -181,25 +202,42 @@ class CompanionService:
         signal.signal(signal.SIGINT, _stop)
         signal.signal(signal.SIGTERM, _stop)
 
-        logger.info("CardDeck Companion started (waiting for CardDeck USB CDC...)")
+        logger.info("CardDeck Companion started (auto USB CDC + BLE GATT)")
 
         try:
             while self._running:
                 now = time.monotonic()
 
-                if not self._link.is_open:
-                    if (now - self._last_reconnect_try) >= RECONNECT_INTERVAL_S:
-                        self._last_reconnect_try = now
-                        if self._link.connect():
-                            self._last_payload = None
-                            self._last_sys_poll = now
-                            self._last_macros_watch = now
-                            self._push_full_sync()
+                # Try USB CDC first (preferred when plugged in)
+                if not self._usb.is_open and (now - self._last_reconnect_try) >= RECONNECT_INTERVAL_S:
+                    self._last_reconnect_try = now
+                    if self._usb.connect():
+                        self._ble.set_active(False)
+                        self._active_transport_name = "USB CDC"
+                        self._last_payload = None
+                        self._last_sys_poll = now
+                        self._last_macros_watch = now
+                        self._push_full_sync()
+
+                # When USB is unplugged, automatically activate BLE GATT companion link
+                self._ble.set_active(not self._usb.is_open)
+
+                link = self._active_link()
+                if link is None:
+                    self._active_transport_name = ""
                     time.sleep(0.15)
                     continue
 
-                for msg in self._link.poll_messages():
-                    self._handle_command(msg)
+                expected_name = "USB CDC" if link is self._usb else "BLE GATT"
+                if self._active_transport_name != expected_name:
+                    self._active_transport_name = expected_name
+                    self._last_payload = None
+                    self._last_sys_poll = now
+                    self._last_macros_watch = now
+                    self._push_full_sync()
+
+                for msg in link.poll_messages():
+                    self._handle_command(link, msg)
 
                 if (now - self._last_audio_poll) >= POLL_AUDIO_INTERVAL_S:
                     self._last_audio_poll = now
@@ -221,6 +259,7 @@ class CompanionService:
                 self._push_state(force=False)
                 time.sleep(LOOP_SLEEP_S)
         finally:
-            self._link.close()
+            self._ble.stop()
+            self._usb.close()
             self._backend.close()
             logger.info("CardDeck Companion stopped.")

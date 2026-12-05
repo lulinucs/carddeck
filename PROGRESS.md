@@ -5,7 +5,10 @@
 - **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
 - **Fase 2 — Wireless (BLE HID):** concluída e validada fisicamente.
 - **Fase 3 — Audio Mixer & Companion + Arquitetura Multiplataforma:** concluída e validada fisicamente.
-- **Fase 4 — Macros e System Monitor (`v0.4.0`):** implementada, compilada (0 avisos), gravada no Cardputer via `COM5` e rodando ao vivo com companion `v0.4.0` (`audio=True media=True macros=True telemetry=True`, 15 macros em 3 páginas carregadas, `fw=0.4.0`) — **aguardando validação física das telas `3: MACROS` e `4: SYSTEM` pelo usuário**.
+- **Fase 4 — Macros e System Monitor + Companion 100% BLE (`v0.4.0`):**
+  - Corrigido o envio USB CDC (`setRxBufferSize(4096)`, pacotes atômicos no firmware e pulso `DTR False→True` no companion) que descartava `macro_run` após hot-replug.
+  - Adicionado **BLE GATT Companion Service (NUS criptografado)** no mesmo servidor BLE do `CardDeck` + cliente `bleak` multiplataforma ([ble_link.py](companion/carddeck_companion/ble_link.py)), permitindo música, mixer, macros e telemetria **100% sem cabo** (zero Wi-Fi/DNS) com troca automática USB ↔ BLE.
+  - Compilação limpa (`RAM: 22,2%`, `Flash: 36,7%`), 9/9 testes OK — **aguardando reconexão USB para gravação e validação física**.
 - **Hardware confirmado:** `M5Cardputer` original (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash GigaDevice QIO, MAC `c0:4e:30:11:83:18`).
 - **Backup de fábrica:** `backups/cardputer_factory_8mb.bin` (8.388.608 bytes, não versionado), verificado via SHA-256 e `esptool.py verify_flash`. Guia em `docs/BACKUP_RESTORE.md`.
 

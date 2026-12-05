@@ -25,17 +25,49 @@ void copyStr(char* dst, size_t dstSize, const char* src) {
     std::snprintf(dst, dstSize, "%s", src);
 }
 
-void writeJsonLine(const JsonDocument& doc) {
-    serializeJson(doc, Serial);
-    Serial.write('\n');
-}
-
 }  // namespace
 
-void CompanionLink::begin(const char* boardName) {
+void CompanionLink::writeRawLine(const uint8_t* data, size_t len) {
+    if (!data || len == 0) {
+        return;
+    }
+    if (activeChannel_ == CompanionChannel::BleGatt && ble_ && ble_->isConnected()) {
+        ble_->sendCompanionLine(data, len);
+        return;
+    }
+    if (activeChannel_ == CompanionChannel::UsbCdc) {
+        Serial.write(data, len);
+        return;
+    }
+    // Fallback when no channel has been latched yet
+    if (Serial) {
+        Serial.write(data, len);
+    } else if (ble_ && ble_->isConnected()) {
+        ble_->sendCompanionLine(data, len);
+    }
+}
+
+namespace {
+size_t serializeLine(const JsonDocument& doc, char* outBuf, size_t outCap) {
+    const size_t len = serializeJson(doc, outBuf, outCap - 2);
+    if (len == 0 || len >= outCap - 1) {
+        return 0;
+    }
+    outBuf[len] = '\n';
+    return len + 1;
+}
+}  // namespace
+
+void CompanionLink::begin(const char* boardName, BleHidTransport* bleTransport) {
     boardName_ = boardName ? boardName : "M5Cardputer";
-    rxLen_ = 0;
-    rxOverflow_ = false;
+    ble_ = bleTransport;
+    activeChannel_ = CompanionChannel::None;
+    Serial.setRxBufferSize(4096);
+    Serial.setTxTimeoutMs(50);
+    usbRx_.len = 0;
+    usbRx_.overflow = false;
+    bleRx_.len = 0;
+    bleRx_.overflow = false;
     sendHello();
 }
 
@@ -45,14 +77,18 @@ void CompanionLink::sendHello() {
     doc["t"] = "hello";
     doc["fw"] = CARDDECK_VERSION;
     doc["board"] = boardName_;
-    writeJsonLine(doc);
+    char outBuf[256];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
 }
 
 void CompanionLink::sendPong() {
     JsonDocument doc;
     doc["v"] = kProtocolVersion;
     doc["t"] = "pong";
-    writeJsonLine(doc);
+    char outBuf[64];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
 }
 
 void CompanionLink::sendMasterVolumeDelta(int8_t delta) {
@@ -60,14 +96,18 @@ void CompanionLink::sendMasterVolumeDelta(int8_t delta) {
     doc["v"] = kProtocolVersion;
     doc["t"] = "master_vol";
     doc["delta"] = delta;
-    writeJsonLine(doc);
+    char outBuf[96];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
 }
 
 void CompanionLink::sendMasterMuteToggle() {
     JsonDocument doc;
     doc["v"] = kProtocolVersion;
     doc["t"] = "master_mute";
-    writeJsonLine(doc);
+    char outBuf[64];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
 }
 
 void CompanionLink::sendAppVolumeDelta(const char* appId, int8_t delta) {
@@ -79,7 +119,9 @@ void CompanionLink::sendAppVolumeDelta(const char* appId, int8_t delta) {
     doc["t"] = "app_vol";
     doc["id"] = appId;
     doc["delta"] = delta;
-    writeJsonLine(doc);
+    char outBuf[160];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
 }
 
 void CompanionLink::sendAppMuteToggle(const char* appId) {
@@ -90,7 +132,9 @@ void CompanionLink::sendAppMuteToggle(const char* appId) {
     doc["v"] = kProtocolVersion;
     doc["t"] = "app_mute";
     doc["id"] = appId;
-    writeJsonLine(doc);
+    char outBuf[128];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
 }
 
 void CompanionLink::sendAppPinToggle(const char* appId) {
@@ -101,7 +145,9 @@ void CompanionLink::sendAppPinToggle(const char* appId) {
     doc["v"] = kProtocolVersion;
     doc["t"] = "app_pin";
     doc["id"] = appId;
-    writeJsonLine(doc);
+    char outBuf[128];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
 }
 
 void CompanionLink::sendMacroRun(const char* macroId) {
@@ -112,54 +158,78 @@ void CompanionLink::sendMacroRun(const char* macroId) {
     doc["v"] = kProtocolVersion;
     doc["t"] = "macro_run";
     doc["id"] = macroId;
-    writeJsonLine(doc);
+    char outBuf[128];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
 }
 
 void CompanionLink::sendRefresh() {
     JsonDocument doc;
     doc["v"] = kProtocolVersion;
     doc["t"] = "refresh";
-    writeJsonLine(doc);
+    char outBuf[64];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
+}
+
+bool CompanionLink::feedByte(LineBuffer& lb,
+                             char ch,
+                             CompanionChannel srcChannel,
+                             AppState& state,
+                             uint32_t nowMs) {
+    if (ch == '\r') {
+        return false;
+    }
+    if (ch == '\n') {
+        bool changed = false;
+        if (!lb.overflow && lb.len > 0) {
+            lb.buf[lb.len] = '\0';
+            changed = processLine(lb.buf, srcChannel, state, nowMs);
+        }
+        lb.len = 0;
+        lb.overflow = false;
+        return changed;
+    }
+    if (lb.overflow) {
+        return false;
+    }
+    if (lb.len + 1 < kRxBufferSize) {
+        lb.buf[lb.len++] = ch;
+    } else {
+        lb.overflow = true;
+        lb.len = 0;
+    }
+    return false;
 }
 
 bool CompanionLink::update(AppState& state, uint32_t nowMs) {
     bool changed = false;
 
+    // 1. Drain USB CDC Serial
     while (Serial.available() > 0) {
         const int raw = Serial.read();
         if (raw < 0) {
             break;
         }
-        const char ch = static_cast<char>(raw);
-
-        if (ch == '\r') {
-            continue;
-        }
-        if (ch == '\n') {
-            if (!rxOverflow_ && rxLen_ > 0) {
-                rxBuf_[rxLen_] = '\0';
-                if (processLine(rxBuf_, state, nowMs)) {
-                    changed = true;
-                }
-            }
-            rxLen_ = 0;
-            rxOverflow_ = false;
-            continue;
-        }
-
-        if (rxOverflow_) {
-            continue;
-        }
-
-        if (rxLen_ + 1 < kRxBufferSize) {
-            rxBuf_[rxLen_++] = ch;
-        } else {
-            rxOverflow_ = true;
-            rxLen_ = 0;
+        if (feedByte(usbRx_, static_cast<char>(raw), CompanionChannel::UsbCdc, state, nowMs)) {
+            changed = true;
         }
     }
 
-    // Enforce companion heartbeat timeout so stale PC data is never displayed
+    // 2. Drain BLE GATT Companion Service
+    if (ble_ && ble_->isConnected()) {
+        uint8_t chunk[128];
+        size_t got = 0;
+        while ((got = ble_->readCompanionBytes(chunk, sizeof(chunk))) > 0) {
+            for (size_t i = 0; i < got; ++i) {
+                if (feedByte(bleRx_, static_cast<char>(chunk[i]), CompanionChannel::BleGatt, state, nowMs)) {
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    // 3. Enforce companion heartbeat timeout so stale PC data is never displayed
     if (state.companion.connected && (nowMs - state.companion.lastRxMs) > kTimeoutMs) {
         clearStaleData(state);
         changed = true;
@@ -169,6 +239,7 @@ bool CompanionLink::update(AppState& state, uint32_t nowMs) {
 }
 
 void CompanionLink::clearStaleData(AppState& state) {
+    activeChannel_ = CompanionChannel::None;
     state.companion.connected = false;
     state.device.companionConnected = false;
 
@@ -194,7 +265,6 @@ void CompanionLink::clearStaleData(AppState& state) {
 }
 
 void CompanionLink::clampMixerSelection(MixerState& mixer) {
-    // If an app was selected, keep following that same app even if list order changed
     if (mixer.selectedChannel > 0 && mixer.selectedAppId[0] != '\0') {
         bool found = false;
         for (uint8_t i = 0; i < mixer.appCount; ++i) {
@@ -235,7 +305,10 @@ void CompanionLink::clampMixerSelection(MixerState& mixer) {
     }
 }
 
-bool CompanionLink::processLine(const char* line, AppState& state, uint32_t nowMs) {
+bool CompanionLink::processLine(const char* line,
+                                CompanionChannel srcChannel,
+                                AppState& state,
+                                uint32_t nowMs) {
     JsonDocument doc;
     if (deserializeJson(doc, line) != DeserializationError::Ok) {
         return false;
@@ -251,6 +324,7 @@ bool CompanionLink::processLine(const char* line, AppState& state, uint32_t nowM
     }
 
     const bool wasConnected = state.companion.connected;
+    activeChannel_ = srcChannel;
     state.companion.connected = true;
     state.companion.lastRxMs = nowMs;
     state.device.companionConnected = true;

@@ -7,7 +7,7 @@ Central física **multiplataforma (Windows e Linux / Pop!_OS 24.04)** de control
 - **Fases 1, 2 e 3 validadas fisicamente** e **Fase 4 (`v0.4.0`) gravada e rodando ao vivo** no M5Stack Cardputer (`M5Cardputer` original, ESP32-S3 QFN56 rev v0.2, 8 MB Flash).
 - **Backup integral de fábrica (8 MB)** salvo localmente e validado por SHA-256 + `esptool verify_flash` (instruções em [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)).
 - **Firmware único independente de SO (`firmware/`):**
-  - Comunicação HID padrão (**USB HID** e **Bluetooth LE HID**) e protocolo bidirecional **NDJSON v1** idêntico entre Windows e Linux ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
+  - Comunicação HID padrão (**USB HID** e **Bluetooth LE HID**) e protocolo bidirecional **NDJSON v1** operando automaticamente sobre **USB CDC** (com cabo) **e BLE GATT criptografado** (100% sem cabo, sem Wi-Fi/IP/DNS) — idêntico entre Windows e Linux ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
 - **Serviço Companion multiplataforma (`companion/`):**
   - Camada comum + backends por SO com detecção automática ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
   - **Backend Windows (completo Fases 3+4):** `pycaw` (áudio + mic mute), WinRT `SMTC` (Now Playing), Win32 macros autorizadas em [config/macros.json](config/macros.json) (com hot-reload, zero execução arbitrária) e telemetria real (`psutil` + `nvidia-smi`).

@@ -1,6 +1,7 @@
-# Cross-platform core dependencies
+# Cross-platform core dependencies (Windows + Linux)
 pyserial>=3.5
 psutil>=5.9.0
+bleak>=2.0
 
 # Windows backend (audio via pycaw, Now Playing via WinRT SMTC)
 pycaw>=20240210; sys_platform == "win32"

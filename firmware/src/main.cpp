@@ -519,7 +519,7 @@ void setup() {
 
     delay(550);
 
-    gCompanion.begin(gState.device.boardName);
+    gCompanion.begin(gState.device.boardName, &gBleHid);
 
     const uint32_t nowMs = millis();
     gState.lastInputMs = nowMs;

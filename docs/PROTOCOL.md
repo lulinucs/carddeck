@@ -4,8 +4,14 @@ Protocolo bidirecional versionado entre o **M5Stack Cardputer (CardDeck)** e o *
 
 ## Transporte
 
-- **Canal primário (Fase 3):** USB CDC (`Serial`, 115200 bps, 8N1), coexistindo com USB HID no dispositivo composto (`VID_303A&PID_1001`, interface CDC `MI_01`).
-- **Formato:** NDJSON (um objeto JSON compacto em UTF-8 por linha, terminado por `\n`).
+O protocolo v1 é idêntico sobre dois transportes com seleção automática no companion (zero Wi-Fi, IP ou DNS):
+
+- **USB CDC (cabo, prioritário quando conectado):** `Serial`, 115200 bps, 8N1, coexistindo com USB HID no dispositivo composto (`VID_303A&PID_1001`, interface CDC `MI_01` no Windows / `:1.1` no Linux).
+- **BLE GATT Companion Service (sem cabo, automático quando desconectado do USB):** serviço Nordic UART Service (NUS) criptografado ao lado do BLE HID no mesmo servidor BLE `CardDeck` (`bleak` multiplataforma: WinRT no Windows + BlueZ no Linux):
+  - Service UUID: `6E400001-B5A3-F393-E0A9-E50E24DCCA9E`
+  - RX Characteristic (PC → CardDeck, Write/WriteNR criptografada): `6E400002-B5A3-F393-E0A9-E50E24DCCA9E`
+  - TX Characteristic (CardDeck → PC, Notify criptografada): `6E400003-B5A3-F393-E0A9-E50E24DCCA9E`
+- **Formato:** NDJSON (um objeto JSON compacto em UTF-8 por linha, terminado por `\n`, fragmentado automaticamente pelo MTU no BLE).
 - **Limite de linha:** 2048 bytes. Linhas maiores, JSON malformado ou versões incompatíveis são descartados com segurança.
 - **Keepalive e timeout:**
   - O companion envia `state` em qualquer alteração de áudio/mídia e periodicamente a cada `2 s`.

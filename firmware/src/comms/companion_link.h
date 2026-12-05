@@ -2,21 +2,29 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "comms/ble_hid.h"
 #include "core/app_state.h"
 
 namespace carddeck {
 
-// Bidirectional NDJSON v1 protocol client over USB CDC Serial.
+enum class CompanionChannel : uint8_t {
+    None = 0,
+    UsbCdc = 1,
+    BleGatt = 2,
+};
+
+// Bidirectional NDJSON v1 protocol client supporting BOTH USB CDC and BLE GATT.
 class CompanionLink {
 public:
     static constexpr size_t kRxBufferSize = 2048;
     static constexpr uint32_t kTimeoutMs = 6000;
 
-    void begin(const char* boardName);
+    void begin(const char* boardName, BleHidTransport* bleTransport = nullptr);
 
-    // Polls Serial non-blockingly, updates state.companion, and enforces timeout.
-    // Returns true if state changed and UI should redraw.
+    // Polls USB CDC and BLE GATT non-blockingly, updates state.companion, and enforces timeout.
     bool update(AppState& state, uint32_t nowMs);
+
+    CompanionChannel activeChannel() const { return activeChannel_; }
 
     void sendHello();
     void sendPong();
@@ -29,14 +37,27 @@ public:
     void sendRefresh();
 
 private:
-    bool processLine(const char* line, AppState& state, uint32_t nowMs);
+    struct LineBuffer {
+        char buf[kRxBufferSize];
+        size_t len = 0;
+        bool overflow = false;
+    };
+
+    bool feedByte(LineBuffer& lb,
+                  char ch,
+                  CompanionChannel srcChannel,
+                  AppState& state,
+                  uint32_t nowMs);
+    void writeRawLine(const uint8_t* data, size_t len);
+    bool processLine(const char* line, CompanionChannel srcChannel, AppState& state, uint32_t nowMs);
     void clearStaleData(AppState& state);
     void clampMixerSelection(MixerState& mixer);
 
     const char* boardName_ = "M5Cardputer";
-    char rxBuf_[kRxBufferSize];
-    size_t rxLen_ = 0;
-    bool rxOverflow_ = false;
+    BleHidTransport* ble_ = nullptr;
+    CompanionChannel activeChannel_ = CompanionChannel::None;
+    LineBuffer usbRx_;
+    LineBuffer bleRx_;
 };
 
 }  // namespace carddeck

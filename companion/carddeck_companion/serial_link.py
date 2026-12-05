@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, Dict, List, Optional
 
 import serial
@@ -67,12 +68,16 @@ class CardDeckSerialLink:
                 ser.timeout = 0
                 ser.write_timeout = 0.5
                 # TinyUSB CDC requires DTR=True for tud_cdc_n_connected() TX readiness.
-                # Keeping RTS=False at 115200bps never triggers the 4-step bootloader reset.
+                # Explicitly toggle DTR False -> True (with RTS=False at 115200bps)
+                # so Windows always emits SET_CONTROL_LINE_STATE even after hot-replug.
                 ser.dsrdtr = False
                 ser.rtscts = False
-                ser.dtr = True
+                ser.dtr = False
                 ser.rts = False
                 ser.open()
+                time.sleep(0.03)
+                ser.dtr = True
+                time.sleep(0.03)
 
                 self._ser = ser
                 self.port_name = port

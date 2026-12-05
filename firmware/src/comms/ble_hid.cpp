@@ -8,6 +8,8 @@
 #include <BLEServer.h>
 #include <HIDTypes.h>
 #include <esp_gap_ble_api.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/portmacro.h>
 
 #include "core/config.h"
 
@@ -18,6 +20,14 @@ namespace {
 constexpr const char* kBleDeviceName = "CardDeck";
 constexpr uint8_t kReportIdKeyboard = 0x01;
 constexpr uint8_t kReportIdConsumer = 0x02;
+
+// Nordic UART Service (NUS) UUIDs for cross-platform BLE GATT Companion link
+constexpr const char* kCompanionServiceUuid = "6E400001-B5A3-F393-E0A9-E50E24DCCA9E";
+constexpr const char* kCompanionRxUuid      = "6E400002-B5A3-F393-E0A9-E50E24DCCA9E";
+constexpr const char* kCompanionTxUuid      = "6E400003-B5A3-F393-E0A9-E50E24DCCA9E";
+
+constexpr size_t kBleRxRingSize = 4096;
+constexpr size_t kBleTxChunkMax = 180;
 
 // Standard HID Consumer Control usage IDs (USB HID Usage Tables 1.12, Page 0x0C)
 constexpr uint16_t kUsageVolumeUp = 0x00E9;
@@ -30,7 +40,6 @@ constexpr uint16_t kUsageStop = 0x00B7;
 
 // Composite BLE HID Report Map: Keyboard (ID 1) + Consumer Control 16-bit (ID 2)
 const uint8_t kHidReportMap[] = {
-    // --- Report ID 1: Standard 6KRO Keyboard ---
     USAGE_PAGE(1),      0x01,       // Generic Desktop
     USAGE(1),           0x06,       // Keyboard
     COLLECTION(1),      0x01,       // Application
@@ -42,41 +51,40 @@ const uint8_t kHidReportMap[] = {
     LOGICAL_MAXIMUM(1), 0x01,
     REPORT_SIZE(1),     0x01,
     REPORT_COUNT(1),    0x08,
-    HIDINPUT(1),        0x02,       // Data, Var, Abs (Modifiers)
+    HIDINPUT(1),        0x02,       // Modifiers
     REPORT_COUNT(1),    0x01,
     REPORT_SIZE(1),     0x08,
-    HIDINPUT(1),        0x01,       // Constant (Reserved byte)
+    HIDINPUT(1),        0x01,       // Reserved
     REPORT_COUNT(1),    0x05,
     REPORT_SIZE(1),     0x01,
     USAGE_PAGE(1),      0x08,       // LEDs
-    USAGE_MINIMUM(1),   0x01,       // Num Lock
-    USAGE_MAXIMUM(1),   0x05,       // Kana
-    HIDOUTPUT(1),       0x02,       // Data, Var, Abs (LEDs)
+    USAGE_MINIMUM(1),   0x01,
+    USAGE_MAXIMUM(1),   0x05,
+    HIDOUTPUT(1),       0x02,
     REPORT_COUNT(1),    0x01,
     REPORT_SIZE(1),     0x03,
-    HIDOUTPUT(1),       0x01,       // Constant (LED padding)
+    HIDOUTPUT(1),       0x01,
     REPORT_COUNT(1),    0x06,
     REPORT_SIZE(1),     0x08,
     LOGICAL_MINIMUM(1), 0x00,
     LOGICAL_MAXIMUM(1), 0x65,
-    USAGE_PAGE(1),      0x07,       // Keyboard/Keypad
+    USAGE_PAGE(1),      0x07,
     USAGE_MINIMUM(1),   0x00,
     USAGE_MAXIMUM(1),   0x65,
-    HIDINPUT(1),        0x00,       // Data, Array (6 keycodes)
+    HIDINPUT(1),        0x00,       // 6 keycodes
     END_COLLECTION(0),
 
-    // --- Report ID 2: Consumer Control (16-bit usage code) ---
     USAGE_PAGE(1),      0x0C,       // Consumer
     USAGE(1),           0x01,       // Consumer Control
     COLLECTION(1),      0x01,       // Application
     REPORT_ID(1),       kReportIdConsumer,
     LOGICAL_MINIMUM(1), 0x00,
-    LOGICAL_MAXIMUM(2), 0xFF, 0x03, // 0x03FF
+    LOGICAL_MAXIMUM(2), 0xFF, 0x03,
     USAGE_MINIMUM(1),   0x00,
     USAGE_MAXIMUM(2),   0xFF, 0x03,
-    REPORT_SIZE(1),     0x10,       // 16 bits
+    REPORT_SIZE(1),     0x10,
     REPORT_COUNT(1),    0x01,
-    HIDINPUT(1),        0x00,       // Data, Array, Abs
+    HIDINPUT(1),        0x00,
     END_COLLECTION(0),
 };
 
@@ -86,10 +94,43 @@ BLECharacteristic* gInputKeyboard = nullptr;
 BLECharacteristic* gOutputKeyboard = nullptr;
 BLECharacteristic* gInputConsumer = nullptr;
 
+BLEService* gCompanionService = nullptr;
+BLECharacteristic* gCompanionRx = nullptr;
+BLECharacteristic* gCompanionTx = nullptr;
+
 volatile bool gConnected = false;
 volatile bool gNeedsAdvRestart = false;
 volatile uint16_t gConnId = 0xFFFF;
 uint32_t gDisconnectMs = 0;
+
+// Lock-protected ring buffer for incoming BLE GATT Companion NDJSON bytes
+portMUX_TYPE gRxMux = portMUX_INITIALIZER_UNLOCKED;
+uint8_t gBleRxRing[kBleRxRingSize];
+size_t gBleRxHead = 0;
+size_t gBleRxTail = 0;
+
+void pushBleRxBytes(const uint8_t* data, size_t len) {
+    if (!data || len == 0) {
+        return;
+    }
+    portENTER_CRITICAL(&gRxMux);
+    for (size_t i = 0; i < len; ++i) {
+        const size_t nextHead = (gBleRxHead + 1) % kBleRxRingSize;
+        if (nextHead == gBleRxTail) {
+            break;  // Drop overflow cleanly rather than corrupting head/tail
+        }
+        gBleRxRing[gBleRxHead] = data[i];
+        gBleRxHead = nextHead;
+    }
+    portEXIT_CRITICAL(&gRxMux);
+}
+
+void clearBleRxRing() {
+    portENTER_CRITICAL(&gRxMux);
+    gBleRxHead = 0;
+    gBleRxTail = 0;
+    portEXIT_CRITICAL(&gRxMux);
+}
 
 void setInputNotifications(BLECharacteristic* chr, bool enabled) {
     if (!chr) {
@@ -101,20 +142,29 @@ void setInputNotifications(BLECharacteristic* chr, bool enabled) {
     }
 }
 
+class CompanionRxCallbacks : public BLECharacteristicCallbacks {
+public:
+    void onWrite(BLECharacteristic* chr) override {
+        const std::string& val = chr->getValue();
+        if (!val.empty()) {
+            pushBleRxBytes(reinterpret_cast<const uint8_t*>(val.data()), val.size());
+        }
+    }
+};
+
 class CardDeckServerCallbacks : public BLEServerCallbacks {
 public:
     void onConnect(BLEServer* server, esp_ble_gatts_cb_param_t* param) override {
         gConnected = true;
         gNeedsAdvRestart = false;
+        clearBleRxRing();
         if (param) {
             gConnId = param->connect.conn_id;
-            // Request low-latency HID connection interval (7.5ms..15ms)
             server->updateConnParams(param->connect.remote_bda, 0x06, 0x0C, 0, 400);
         }
-        // Ensure CCCD notifications are marked active immediately on reconnect
-        // (Windows may skip rewriting CCCD when reconnecting to a bonded HID device).
         setInputNotifications(gInputKeyboard, true);
         setInputNotifications(gInputConsumer, true);
+        setInputNotifications(gCompanionTx, true);
     }
 
     void onDisconnect(BLEServer* server) override {
@@ -122,8 +172,10 @@ public:
         gConnected = false;
         gConnId = 0xFFFF;
         gDisconnectMs = millis();
+        clearBleRxRing();
         setInputNotifications(gInputKeyboard, false);
         setInputNotifications(gInputConsumer, false);
+        setInputNotifications(gCompanionTx, false);
         gNeedsAdvRestart = true;
     }
 };
@@ -144,6 +196,7 @@ public:
 
 CardDeckServerCallbacks gServerCallbacks;
 CardDeckSecurityCallbacks gSecurityCallbacks;
+CompanionRxCallbacks gCompanionRxCallbacks;
 
 }  // namespace
 
@@ -153,12 +206,14 @@ void BleHidTransport::ensureInitialized() {
     }
 
     BLEDevice::init(kBleDeviceName);
+    BLEDevice::setMTU(517);
     BLEDevice::setEncryptionLevel(ESP_BLE_SEC_ENCRYPT);
     BLEDevice::setSecurityCallbacks(&gSecurityCallbacks);
 
     gServer = BLEDevice::createServer();
     gServer->setCallbacks(&gServerCallbacks);
 
+    // 1. Standard BLE HID Service (Consumer Control + Keyboard + Battery)
     gHid = new BLEHIDDevice(gServer);
     gInputKeyboard = gHid->inputReport(kReportIdKeyboard);
     gOutputKeyboard = gHid->outputReport(kReportIdKeyboard);
@@ -166,9 +221,8 @@ void BleHidTransport::ensureInitialized() {
 
     gHid->manufacturer()->setValue("CardDeck");
     gHid->pnp(0x02, 0xE502, 0xA111, 0x0210);
-    gHid->hidInfo(0x00, 0x01);  // Country 0, RemoteWake capable
+    gHid->hidInfo(0x00, 0x01);
 
-    // Just Works secure bonding with IRK + LTK exchange for Windows 10/11 auto-reconnect
     BLESecurity* security = new BLESecurity();
     security->setAuthenticationMode(ESP_LE_AUTH_BOND);
     security->setCapability(ESP_IO_CAP_NONE);
@@ -177,6 +231,23 @@ void BleHidTransport::ensureInitialized() {
 
     gHid->reportMap(const_cast<uint8_t*>(kHidReportMap), sizeof(kHidReportMap));
     gHid->startServices();
+
+    // 2. Encrypted BLE GATT Companion Service (NDJSON v1 — zero Wi-Fi/DNS!)
+    gCompanionService = gServer->createService(kCompanionServiceUuid);
+    gCompanionRx = gCompanionService->createCharacteristic(
+        kCompanionRxUuid,
+        BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR);
+    gCompanionRx->setAccessPermissions(ESP_GATT_PERM_WRITE_ENCRYPTED);
+    gCompanionRx->setCallbacks(&gCompanionRxCallbacks);
+
+    gCompanionTx = gCompanionService->createCharacteristic(
+        kCompanionTxUuid,
+        BLECharacteristic::PROPERTY_NOTIFY);
+    gCompanionTx->setAccessPermissions(ESP_GATT_PERM_READ_ENCRYPTED);
+    BLE2902* txDesc = new BLE2902();
+    txDesc->setAccessPermissions(ESP_GATT_PERM_READ_ENCRYPTED | ESP_GATT_PERM_WRITE_ENCRYPTED);
+    gCompanionTx->addDescriptor(txDesc);
+    gCompanionService->start();
 
     BLEAdvertising* advertising = gServer->getAdvertising();
     advertising->setAppearance(HID_KEYBOARD);
@@ -203,6 +274,7 @@ void BleHidTransport::setEnabled(bool enabled) {
         }
     } else if (initialized_) {
         gNeedsAdvRestart = false;
+        clearBleRxRing();
         if (gServer) {
             gServer->getAdvertising()->stop();
             if (gConnected && gConnId != 0xFFFF) {
@@ -235,13 +307,46 @@ void BleHidTransport::update(uint32_t nowMs) {
     if (!enabled_ || !initialized_) {
         return;
     }
-    // Wait briefly after disconnect before restarting advertising so the stack settles.
     if (gNeedsAdvRestart && !gConnected && (nowMs - gDisconnectMs) >= 250) {
         gNeedsAdvRestart = false;
         if (gServer) {
             gServer->getAdvertising()->start();
         }
     }
+}
+
+size_t BleHidTransport::readCompanionBytes(uint8_t* dst, size_t maxLen) {
+    if (!dst || maxLen == 0) {
+        return 0;
+    }
+    size_t count = 0;
+    portENTER_CRITICAL(&gRxMux);
+    while (count < maxLen && gBleRxTail != gBleRxHead) {
+        dst[count++] = gBleRxRing[gBleRxTail];
+        gBleRxTail = (gBleRxTail + 1) % kBleRxRingSize;
+    }
+    portEXIT_CRITICAL(&gRxMux);
+    return count;
+}
+
+bool BleHidTransport::sendCompanionLine(const uint8_t* data, size_t len) {
+    if (!isConnected() || !gCompanionTx || !data || len == 0) {
+        return false;
+    }
+    size_t offset = 0;
+    while (offset < len) {
+        size_t chunk = len - offset;
+        if (chunk > kBleTxChunkMax) {
+            chunk = kBleTxChunkMax;
+        }
+        gCompanionTx->setValue(const_cast<uint8_t*>(data + offset), chunk);
+        gCompanionTx->notify();
+        offset += chunk;
+        if (offset < len) {
+            delay(8);
+        }
+    }
+    return true;
 }
 
 bool BleHidTransport::sendMediaCommand(MediaCommand cmd) {
