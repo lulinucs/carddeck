@@ -2,7 +2,7 @@
 
 ## Estado Atual
 
-- **Fase ativa:** Fase 1 — CardDeck Core (**implementada, compilada, gravada e enumerada no Windows; aguardando validação física pelo usuário**).
+- **Fase ativa:** Fase 1 — CardDeck Core (**validada fisicamente pelo usuário**). Iniciando **Fase 2 — Wireless (BLE HID)**.
 - **Hardware identificado:** M5Stack Cardputer (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash GigaDevice QIO, MAC `c0:4e:30:11:83:18`).
   - Detecção de revisão `M5Cardputer` vs `M5Cardputer-ADV` feita em runtime pelo `M5Unified` (`M5.getBoard()`) e exibida ao vivo na tela `4: SYSTEM`.
 - **Backup de fábrica:** `backups/cardputer_factory_8mb.bin` (8.388.608 bytes, não versionado), verificado via SHA-256 e `esptool.py verify_flash`. Guia em `docs/BACKUP_RESTORE.md`.
@@ -30,12 +30,14 @@
 - [x] Compilação limpa (`pio run`, 0 erros, 0 avisos — RAM: 11,3%, Flash: 17,1%).
 - [x] Gravação via `COM3` com verificação de hash concluída.
 - [x] Enumeração USB no Windows confirmada: Composite Device + HID Consumer Control + HID Keyboard + USB CDC (`COM5`), todos com status `OK`.
-- [ ] Validação física com o usuário: tela, revisão exibida em `SYSTEM`, navegação `1`–`5`, volume (`Q`/`W` com repetição), `M` (mute), `Espaço` (play/pause), `A`/`D` (faixas), `Fn + -/=` (brilho) e teste de regravação.
+- [x] Validação física com o usuário: tela corrigida para paisagem 240×135 (`setRotation(0)` no `M5GFX 0.3.1`, que já aplica `rotation_offset = 1`) e controles do modo `1: MEDIA` validados no Windows.
 
 ## Problemas Encontrados e Soluções
 
 - **Dependência inexistente (`M5GFX @ 0.2.15`) e ambiguidade de `IRremote`:** resolvido fixando `M5Unified @ 0.3.1`, `M5GFX @ 0.3.1` e `z3t0/IRremote @ 5.0.0`.
 - **Padrão C++11 no GCC 8.4 (`arduino-esp32 2.0.17`):** ajustados construtores de `InputEvent` e namespaces aninhados (`namespace carddeck { namespace ui { ... } }`).
+- **Orientação da tela 90° deslocada:** `M5GFX 0.3.1` já configura `rotation_offset = 1` em `esp32s3_board_data.hpp` para `M5Cardputer`; ajustado `board.cpp` para `setRotation(0)` com fallback para `1` se retrato.
+- **Queda USB em `921600` baud via hub:** reduzido `upload_speed` para `460800` e habilitado `use_1200bps_touch` + `wait_for_upload_port` em `platformio.ini`.
 
 ## Próximos Passos
 

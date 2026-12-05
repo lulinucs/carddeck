@@ -22,7 +22,12 @@ void BoardHardware::begin(DeviceStatus& status) {
     cfg.internal_mic = false;
     M5Cardputer.begin(cfg, true);
 
-    M5Cardputer.Display.setRotation(1);
+    // M5GFX 0.3.x already configures rotation_offset=1 on Cardputer/Cardputer-ADV,
+    // so rotation 0 is native landscape (240x135). Fallback to 1 only if portrait.
+    M5Cardputer.Display.setRotation(0);
+    if (M5Cardputer.Display.width() < M5Cardputer.Display.height()) {
+        M5Cardputer.Display.setRotation(1);
+    }
     M5Cardputer.Display.setColorDepth(16);
 
     status.boardName = detectBoardName(M5.getBoard());
