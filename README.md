@@ -16,6 +16,7 @@
   <img src="https://img.shields.io/badge/ESP32--S3-Cardputer-F43F5E?style=flat-square&logo=espressif&logoColor=white" alt="ESP32-S3">
   <img src="https://img.shields.io/badge/Windows-Validado-60A5FA?style=flat-square" alt="Windows Validado">
   <img src="https://img.shields.io/badge/Linux-Scaffold%20(n%C3%A3o%20validado)-64748B?style=flat-square" alt="Linux Scaffold">
+  <img src="https://img.shields.io/badge/licen%C3%A7a-Lata%20v0.3.1-F59E0B?style=flat-square" alt="Licença Lata v0.3.1">
 </p>
 
 <p align="center">
@@ -367,7 +368,11 @@ Se você tem um tablet antigo parado na gaveta, usa Linux no dia a dia ou gosta 
 
 ## Licença
 
-> **Pendente de definição antes da publicação pública:** este repositório ainda não inclui o arquivo `LICENSE`. A intenção do autor é revisar e incluir a licença oficial do projeto (possivelmente a **Licença Lata — Liberdade Ainda que à Tardinha**, utilizada em projetos pessoais anteriores) antes de tornar o repositório público.
+Este projeto é distribuído sob a **[Licença Lata — Liberdade Ainda que à Tardinha (Versão 0.3.1)](LICENSE)**.
+
+> *“Sejam mais criativos. Façam seu próprio direito. Obra licenciada sobre a licença a Lata.”*
+
+Leia o texto integral em [LICENSE](LICENSE) (incluindo a nota sobre bibliotecas e materiais de terceiros).
 
 ---
 
