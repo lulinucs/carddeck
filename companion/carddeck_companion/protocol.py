@@ -117,12 +117,18 @@ def build_hid_key(modifiers: int, key: int) -> bytes:
     return encode_message("hid_key", mod=int(modifiers) & 0xFF, key=int(key) & 0xFF)
 
 
-def build_disp_ack(view_mode: str, blackout: bool, show_details: bool) -> bytes:
+def build_disp_ack(
+    view_mode: str,
+    blackout: bool,
+    show_details: bool,
+    theme: str = "dark",
+) -> bytes:
     return encode_message(
         "disp_ack",
         mode=to_ascii_label(view_mode, 10),
         blk=bool(blackout),
         info=bool(show_details),
+        theme=to_ascii_label(theme, 8),
     )
 
 

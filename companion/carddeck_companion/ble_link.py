@@ -172,15 +172,26 @@ class CardDeckBleLink:
             loop.close()
 
     async def _worker(self) -> None:
+        miss_streak = 0
         while not self._stop_event.is_set():
             if not self._enabled_event.is_set():
-                await asyncio.sleep(0.25)
+                miss_streak = 0
+                await asyncio.sleep(0.5)
                 continue
 
             target = await _find_carddeck_ble_target(self._device_name)
             if not target:
-                await asyncio.sleep(1.5)
+                # Progressive backoff when Cardputer is absent (2s -> 4s -> 8s -> 15s max)
+                # so idle Bluetooth scanning uses virtually zero CPU.
+                miss_streak = min(miss_streak + 1, 5)
+                wait_s = min(15.0, 2.0 * (2 ** (miss_streak - 1)))
+                slept = 0.0
+                while slept < wait_s and not self._stop_event.is_set() and self._enabled_event.is_set():
+                    await asyncio.sleep(0.5)
+                    slept += 0.5
                 continue
+
+            miss_streak = 0
 
             disconnected = asyncio.Event()
 

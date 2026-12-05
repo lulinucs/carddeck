@@ -1,4 +1,4 @@
-"""CardDeck Windows Companion Service."""
+"""CardDeck Cross-Platform Companion Service (Windows & Linux)."""
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 PROTOCOL_VERSION = 1

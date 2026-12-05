@@ -11,9 +11,19 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 logger = logging.getLogger("carddeck.backend")
 
-EMPTY_MEDIA: Dict[str, str] = {"st": "NONE", "title": "", "artist": "", "app": ""}
+EMPTY_MEDIA: Dict[str, Any] = {
+    "st": "NONE",
+    "title": "",
+    "artist": "",
+    "album": "",
+    "app": "",
+    "pos": -1,
+    "dur": -1,
+    "art_rev": 0,
+}
 MAX_MACRO_PAGES = 4
 MAX_MACROS_PER_PAGE = 6
+DISRUPTIVE_MACRO_TYPES = {"lock_screen", "shutdown", "reboot", "sleep"}
 
 
 @dataclass(frozen=True)
@@ -141,6 +151,10 @@ class MacroRegistry:
                         normalized["id"] = mid
                         normalized["label"] = label
                         normalized["type"] = mtype
+                        if "confirm" in item:
+                            normalized["confirm"] = bool(item["confirm"])
+                        else:
+                            normalized["confirm"] = mtype in DISRUPTIVE_MACRO_TYPES
                         items.append(normalized)
                         by_id[mid] = normalized
                 pages.append({"name": p_name, "items": items})
@@ -159,6 +173,23 @@ class MacroRegistry:
             {
                 "name": p["name"],
                 "items": [{"id": it["id"], "lbl": it["label"]} for it in p["items"]],
+            }
+            for p in self._pages
+        ]
+
+    def export_rich_pages(self) -> List[Dict[str, Any]]:
+        return [
+            {
+                "name": p["name"],
+                "items": [
+                    {
+                        "id": it["id"],
+                        "lbl": it["label"],
+                        "type": it["type"],
+                        "confirm": bool(it.get("confirm", False)),
+                    }
+                    for it in p["items"]
+                ],
             }
             for p in self._pages
         ]
@@ -203,14 +234,30 @@ class AudioBackend(ABC):
 
 
 class MediaBackend(ABC):
-    """Now Playing metadata contract (SMTC on Windows, MPRIS D-Bus on Linux)."""
+    """Now Playing metadata and direct OS media transport contract (SMTC on Windows, MPRIS on Linux)."""
 
     def close(self) -> None:
         """Optional cleanup."""
 
     @abstractmethod
-    def poll(self) -> Dict[str, str]:
-        """Return {'st': 'PLAY'|'PAUSE'|'STOP'|'NONE', 'title': ..., 'artist': ..., 'app': ...}."""
+    def poll(self) -> Dict[str, Any]:
+        """Return {'st', 'title', 'artist', 'album', 'app', 'pos', 'dur', 'art_rev'}."""
+
+    def play_pause(self) -> bool:
+        """Toggle play/pause directly via OS media API."""
+        return False
+
+    def next_track(self) -> bool:
+        """Skip to next track directly via OS media API."""
+        return False
+
+    def prev_track(self) -> bool:
+        """Skip to previous track directly via OS media API."""
+        return False
+
+    def get_artwork(self) -> Tuple[Optional[bytes], str, int]:
+        """Return cached (image_bytes, mime_type, art_rev) or (None, '', 0)."""
+        return (None, "", 0)
 
 
 @dataclass(frozen=True)
@@ -229,7 +276,10 @@ class MacroBackend(ABC):
     def get_protocol_pages(self) -> List[Dict[str, Any]]:
         return []
 
-    def execute(self, macro_id: str) -> MacroResult:
+    def get_rich_pages(self) -> List[Dict[str, Any]]:
+        return self.get_protocol_pages()
+
+    def execute(self, macro_id: str, allow_hid: bool = True) -> MacroResult:
         return MacroResult(False, "UNAVAILABLE")
 
 

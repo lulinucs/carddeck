@@ -55,3 +55,7 @@ class WindowsBackend(PlatformBackend):
     @property
     def telemetry(self) -> TelemetryBackend:
         return self._telemetry
+
+    def close(self) -> None:
+        super().close()
+        self._telemetry.close()
