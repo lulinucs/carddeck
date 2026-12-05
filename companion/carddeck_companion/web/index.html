@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CardDeck Remote Display</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="mode-overview">
+  <!-- TOP INSTRUMENT BAR -->
+  <div id="topbar">
+    <div class="tb-left">
+      <span class="brand">CARDDECK</span>
+      <span id="badge-view" class="badge badge-green">OVERVIEW</span>
+      <span id="badge-link" class="badge badge-amber">CARDPUTER: --</span>
+      <span id="badge-screen" class="badge badge-dim">MEDIA</span>
+    </div>
+    <div class="tb-right">
+      <span id="badge-stale" class="badge badge-amber hidden">STALE</span>
+      <span id="badge-server" class="badge badge-green">LIVE</span>
+      <span id="clock-text" class="clock">--:--</span>
+    </div>
+  </div>
+
+  <!-- OVERVIEW LAYOUT (PERMANENT DESK COCKPIT) -->
+  <div id="view-overview" class="stage">
+    <div class="col-left">
+      <!-- MEDIA DECK PANEL -->
+      <div class="panel panel-media">
+        <div class="panel-hdr">
+          <span class="hdr-title">MEDIA DECK</span>
+          <span id="ov-media-app" class="hdr-tag">--</span>
+        </div>
+        <div class="now-row">
+          <span id="ov-media-icon" class="play-icon">--</span>
+          <div class="now-text">
+            <div id="ov-media-title" class="track-title">NO ACTIVE MEDIA SESSION</div>
+            <div id="ov-media-artist" class="track-artist">WAITING FOR PLAYBACK</div>
+          </div>
+        </div>
+        <div class="vol-row">
+          <span class="vol-lbl">MASTER</span>
+          <div id="ov-master-bar" class="seg-bar seg-bar-lg"></div>
+          <span id="ov-master-val" class="vol-val">--%</span>
+        </div>
+      </div>
+
+      <!-- AUDIO MIXER PANEL -->
+      <div class="panel panel-mixer">
+        <div class="panel-hdr">
+          <span class="hdr-title">AUDIO MIXER</span>
+          <span id="ov-mixer-count" class="hdr-tag">0 APPS</span>
+        </div>
+        <div id="ov-mixer-list" class="mixer-list"></div>
+      </div>
+
+      <!-- MACROS STRIP (HIDDEN IN MINIMAL INFO MODE) -->
+      <div id="ov-panel-macros" class="panel panel-macros-strip">
+        <div class="panel-hdr">
+          <span class="hdr-title">MACROS</span>
+          <span id="ov-macro-ack" class="hdr-tag">READY</span>
+        </div>
+        <div id="ov-macro-strip" class="macro-strip"></div>
+      </div>
+    </div>
+
+    <div class="col-right">
+      <!-- SYSTEM MONITOR PANEL -->
+      <div class="panel panel-sys">
+        <div class="panel-hdr">
+          <span class="hdr-title">SYSTEM MONITOR</span>
+          <span id="ov-sys-up" class="hdr-tag">UP --</span>
+        </div>
+        <div class="gauge-row">
+          <span class="g-lbl">CPU</span>
+          <div id="ov-cpu-bar" class="seg-bar"></div>
+          <span id="ov-cpu-val" class="g-val">N/A</span>
+        </div>
+        <div class="gauge-row">
+          <span class="g-lbl">GPU</span>
+          <div id="ov-gpu-bar" class="seg-bar"></div>
+          <span id="ov-gpu-val" class="g-val">N/A</span>
+        </div>
+        <div class="gauge-row">
+          <span class="g-lbl">RAM</span>
+          <div id="ov-ram-bar" class="seg-bar"></div>
+          <span id="ov-ram-val" class="g-val">N/A</span>
+        </div>
+        <div class="gauge-row">
+          <span class="g-lbl">DSK</span>
+          <div id="ov-dsk-bar" class="seg-bar"></div>
+          <span id="ov-dsk-val" class="g-val">N/A</span>
+        </div>
+        <div class="meta-line">
+          <span id="ov-net-text">NET D:-- U:--</span>
+          <span id="ov-tmp-text" class="meta-right">TMP C:N/A G:N/A</span>
+        </div>
+        <div id="ov-procs-wrap" class="procs-wrap">
+          <div class="proc-hdr"><span>TOP PROCESSES</span><span class="proc-hdr-r">CPU / MEM</span></div>
+          <div id="ov-procs-list" class="procs-list"></div>
+        </div>
+      </div>
+
+      <!-- HERMES STANDBY PANEL -->
+      <div id="ov-panel-hermes" class="panel panel-hermes">
+        <div class="panel-hdr">
+          <span class="hdr-title">HERMES AGENT</span>
+          <span class="hdr-tag tag-amber">STANDBY</span>
+        </div>
+        <div class="hermes-line">CODEX: -- &nbsp;|&nbsp; CLAUDE: -- &nbsp;|&nbsp; ANTIGRAVITY: --</div>
+      </div>
+    </div>
+    <div class="clearfix"></div>
+  </div>
+
+  <!-- FOLLOW LAYOUT (MIRRORS ACTIVE CARDPUTER SCREEN IN LARGE FORMAT) -->
+  <div id="view-follow" class="stage hidden">
+    <!-- FOLLOW: MEDIA -->
+    <div id="fl-media" class="follow-pane hidden">
+      <div class="panel panel-full">
+        <div class="panel-hdr">
+          <span class="hdr-title">MEDIA DECK [FOLLOW]</span>
+          <span id="fl-media-app" class="hdr-tag">--</span>
+        </div>
+        <div class="fl-media-hero">
+          <div id="fl-media-status" class="fl-play-badge">--</div>
+          <div id="fl-media-title" class="fl-track-title">NO ACTIVE MEDIA SESSION</div>
+          <div id="fl-media-artist" class="fl-track-artist">WAITING FOR PLAYBACK</div>
+        </div>
+        <div class="vol-row vol-row-xl">
+          <span class="vol-lbl">MASTER VOL</span>
+          <div id="fl-master-bar" class="seg-bar seg-bar-xl"></div>
+          <span id="fl-master-val" class="vol-val vol-val-xl">--%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- FOLLOW: MIXER -->
+    <div id="fl-mixer" class="follow-pane hidden">
+      <div class="panel panel-full">
+        <div class="panel-hdr">
+          <span class="hdr-title">AUDIO MIXER [FOLLOW]</span>
+          <span id="fl-mixer-count" class="hdr-tag">0 APPS</span>
+        </div>
+        <div id="fl-mixer-list" class="mixer-list mixer-list-lg"></div>
+      </div>
+    </div>
+
+    <!-- FOLLOW: MACROS -->
+    <div id="fl-macros" class="follow-pane hidden">
+      <div class="panel panel-full">
+        <div class="panel-hdr">
+          <span class="hdr-title">MACRO DECK [FOLLOW]</span>
+          <span id="fl-macro-ack" class="hdr-tag">READY</span>
+        </div>
+        <div id="fl-macros-pages" class="fl-macros-pages"></div>
+      </div>
+    </div>
+
+    <!-- FOLLOW: SYSTEM -->
+    <div id="fl-system" class="follow-pane hidden">
+      <div class="panel panel-full">
+        <div class="panel-hdr">
+          <span class="hdr-title">SYSTEM MONITOR [FOLLOW]</span>
+          <span id="fl-sys-up" class="hdr-tag">UP --</span>
+        </div>
+        <div class="fl-sys-left">
+          <div class="gauge-row gauge-row-lg">
+            <span class="g-lbl">CPU</span>
+            <div id="fl-cpu-bar" class="seg-bar seg-bar-lg"></div>
+            <span id="fl-cpu-val" class="g-val">N/A</span>
+          </div>
+          <div class="gauge-row gauge-row-lg">
+            <span class="g-lbl">GPU</span>
+            <div id="fl-gpu-bar" class="seg-bar seg-bar-lg"></div>
+            <span id="fl-gpu-val" class="g-val">N/A</span>
+          </div>
+          <div class="gauge-row gauge-row-lg">
+            <span class="g-lbl">RAM</span>
+            <div id="fl-ram-bar" class="seg-bar seg-bar-lg"></div>
+            <span id="fl-ram-val" class="g-val">N/A</span>
+          </div>
+          <div class="gauge-row gauge-row-lg">
+            <span class="g-lbl">DSK</span>
+            <div id="fl-dsk-bar" class="seg-bar seg-bar-lg"></div>
+            <span id="fl-dsk-val" class="g-val">N/A</span>
+          </div>
+          <div class="meta-line meta-line-lg">
+            <span id="fl-net-text">NET D:-- U:--</span>
+            <span id="fl-tmp-text" class="meta-right">TMP C:N/A G:N/A</span>
+          </div>
+        </div>
+        <div class="fl-sys-right">
+          <div class="proc-hdr"><span>TOP PROCESSES</span><span class="proc-hdr-r">CPU / MEM</span></div>
+          <div id="fl-procs-list" class="procs-list procs-list-lg"></div>
+        </div>
+        <div class="clearfix"></div>
+      </div>
+    </div>
+
+    <!-- FOLLOW: HERMES -->
+    <div id="fl-hermes" class="follow-pane hidden">
+      <div class="panel panel-full">
+        <div class="panel-hdr">
+          <span class="hdr-title">HERMES AGENT [FOLLOW]</span>
+          <span class="hdr-tag tag-amber">PHASE 5 STANDBY</span>
+        </div>
+        <div class="fl-hermes-box">
+          <div class="fl-hermes-row">CODEX QUOTA &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: --</div>
+          <div class="fl-hermes-row">CLAUDE QUOTA &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: --</div>
+          <div class="fl-hermes-row">ANTIGRAVITY QUOTA &nbsp;: --</div>
+          <div class="fl-hermes-row">AGENTS / TASKS &nbsp;&nbsp;&nbsp;&nbsp;: STANDBY</div>
+          <div class="fl-hermes-note">INTERFACE RESERVED — NO LIVE INTEGRATION OR CREDENTIALS</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM PASSIVE FOOTER -->
+  <div id="footer">
+    <span id="footer-host">HOST: --</span>
+    <span id="footer-hint" class="footer-right">FN+O:VIEW &nbsp;|&nbsp; FN+P:BLACKOUT &nbsp;|&nbsp; FN+I:INFO &nbsp;|&nbsp; READ-ONLY TERMINAL</span>
+  </div>
+
+  <!-- OFFLINE / RECOVERY OVERLAY -->
+  <div id="overlay-offline" class="overlay hidden">
+    <div class="offline-box">
+      <div class="offline-title">CARDDECK COMPANION OFFLINE</div>
+      <div id="offline-reason" class="offline-sub">LINK LOST — WAITING FOR SERVER RECOVERY</div>
+      <div id="offline-retry" class="offline-retry">RETRYING...</div>
+    </div>
+  </div>
+
+  <!-- SOFTWARE BLACKOUT REST SCREEN (CONTROLLED BY CARDPUTER FN+P) -->
+  <div id="overlay-blackout" class="blackout hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -71,12 +71,13 @@ void CompanionLink::begin(const char* boardName, BleHidTransport* bleTransport) 
     sendHello();
 }
 
-void CompanionLink::sendHello() {
+void CompanionLink::sendHello(const char* currentMode) {
     JsonDocument doc;
     doc["v"] = kProtocolVersion;
     doc["t"] = "hello";
     doc["fw"] = CARDDECK_VERSION;
     doc["board"] = boardName_;
+    doc["mode"] = currentMode ? currentMode : "MEDIA";
     char outBuf[256];
     const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
     writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
@@ -87,6 +88,32 @@ void CompanionLink::sendPong() {
     doc["v"] = kProtocolVersion;
     doc["t"] = "pong";
     char outBuf[64];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
+}
+
+void CompanionLink::sendMode(const char* modeName) {
+    if (!modeName || modeName[0] == '\0') {
+        return;
+    }
+    JsonDocument doc;
+    doc["v"] = kProtocolVersion;
+    doc["t"] = "mode";
+    doc["mode"] = modeName;
+    char outBuf[96];
+    const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
+    writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
+}
+
+void CompanionLink::sendDisplayCommand(const char* cmd) {
+    if (!cmd || cmd[0] == '\0') {
+        return;
+    }
+    JsonDocument doc;
+    doc["v"] = kProtocolVersion;
+    doc["t"] = "disp_cmd";
+    doc["cmd"] = cmd;
+    char outBuf[96];
     const size_t n = serializeLine(doc, outBuf, sizeof(outBuf));
     writeRawLine(reinterpret_cast<const uint8_t*>(outBuf), n);
 }
@@ -330,7 +357,7 @@ bool CompanionLink::processLine(const char* line,
     state.device.companionConnected = true;
 
     if (std::strcmp(type, "hello") == 0) {
-        sendHello();
+        sendHello(appModeName(state.mode));
         return !wasConnected;
     }
 
@@ -437,6 +464,25 @@ bool CompanionLink::processLine(const char* line,
         state.companion.pendingHidKey.key = static_cast<uint8_t>(doc["key"] | 0);
         state.companion.pendingHidKey.pending = (state.companion.pendingHidKey.key != 0);
         return false;
+    }
+
+    if (std::strcmp(type, "disp_ack") == 0) {
+        const bool blk = doc["blk"] | false;
+        const bool info = doc["info"] | true;
+        const char* mode = doc["mode"] | "OVERVIEW";
+        if (blk) {
+            copyStr(state.companion.pendingDispToast, sizeof(state.companion.pendingDispToast), "TV:BLACKOUT");
+            state.companion.pendingDispAmber = true;
+        } else if (!info) {
+            copyStr(state.companion.pendingDispToast, sizeof(state.companion.pendingDispToast), "TV:MINIMAL");
+            state.companion.pendingDispAmber = false;
+        } else {
+            char tmp[20];
+            std::snprintf(tmp, sizeof(tmp), "TV:%.10s", mode);
+            copyStr(state.companion.pendingDispToast, sizeof(state.companion.pendingDispToast), tmp);
+            state.companion.pendingDispAmber = false;
+        }
+        return true;
     }
 
     if (std::strcmp(type, "sys") == 0) {

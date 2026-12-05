@@ -79,6 +79,20 @@ Confirmação imediata de execução de macro:
 {"v":1,"t":"macro_ack","id":"mic_mute","ok":true,"msg":"MIC:MUTED"}
 ```
 
+### `hid_key`
+Solicita ao Cardputer o envio de um atalho de teclado HID de hardware (USB HID ou BLE HID), usado por macros de atalho quando a injeção por software do SO é bloqueada por UIPI/Wayland:
+
+```json
+{"v":1,"t":"hid_key","mod":8,"key":15}
+```
+
+### `disp_ack`
+Confirmação de comando do **CardDeck Remote Display** enviado pelo Cardputer (`Fn+O/H/P/I/R`):
+
+```json
+{"v":1,"t":"disp_ack","msg":"DISP:FOLLOW","amber":false}
+```
+
 ### `sys`
 Telemetria real do sistema operacional enviada a cada `2 s` (`-1` indica sensor indisponível → exibido como `N/A`):
 
@@ -106,8 +120,29 @@ Telemetria real do sistema operacional enviada a cada `2 s` (`-1` indica sensor 
 
 ### `hello`
 ```json
-{"v":1,"t":"hello","fw":"0.3.0","board":"M5Cardputer"}
+{"v":1,"t":"hello","fw":"0.5.0","board":"M5Cardputer","mode":"MEDIA"}
 ```
+
+### `mode`
+Notifica o companion sempre que o usuário alterna a tela ativa no Cardputer (`1..5`), alimentando o modo `FOLLOW` do Remote Display:
+
+```json
+{"v":1,"t":"mode","mode":"MIXER"}
+```
+
+### `disp_cmd`
+Comandos do Cardputer para controlar o **CardDeck Remote Display** (sem tocar no tablet):
+
+```json
+{"v":1,"t":"disp_cmd","cmd":"toggle_view"}
+```
+
+Valores válidos de `cmd`:
+- `"toggle_view"` (`Fn+O`): alterna entre `OVERVIEW` e `FOLLOW`.
+- `"overview"` (`Fn+H`): retorna imediatamente para `OVERVIEW`.
+- `"toggle_blackout"` (`Fn+P`): liga/desliga a tela preta de descanso por software.
+- `"toggle_details"` (`Fn+I`): alterna exibição de detalhes extras (processos/macros) no dashboard.
+- `"refresh"` (`Fn+R`): força atualização imediata no cliente web do Remote Display.
 
 ### `pong`
 ```json

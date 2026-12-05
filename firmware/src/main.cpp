@@ -47,9 +47,11 @@ void setToast(const char* text, bool amber, uint32_t nowMs) {
 void setMode(AppMode mode) {
     if (gState.mode != mode) {
         gState.mode = mode;
-        if ((mode == AppMode::Mixer || mode == AppMode::Macros || mode == AppMode::System) &&
-            gState.companion.connected) {
-            gCompanion.sendRefresh();
+        if (gState.companion.connected) {
+            gCompanion.sendMode(appModeName(mode));
+            if (mode == AppMode::Mixer || mode == AppMode::Macros || mode == AppMode::System) {
+                gCompanion.sendRefresh();
+            }
         }
         gState.dirty = true;
     }
@@ -401,6 +403,47 @@ void handleAction(const InputEvent& ev, uint32_t nowMs) {
             handleClearBleBonds(nowMs);
             break;
 
+        case Action::DispToggleMode:
+            if (gState.companion.connected) {
+                gCompanion.sendDisplayCommand("toggle_mode");
+            } else {
+                setToast("NO COMPANION", true, nowMs);
+            }
+            break;
+
+        case Action::DispOverview:
+            if (gState.companion.connected) {
+                gCompanion.sendDisplayCommand("overview");
+            } else {
+                setToast("NO COMPANION", true, nowMs);
+            }
+            break;
+
+        case Action::DispToggleBlackout:
+            if (gState.companion.connected) {
+                gCompanion.sendDisplayCommand("toggle_blackout");
+            } else {
+                setToast("NO COMPANION", true, nowMs);
+            }
+            break;
+
+        case Action::DispToggleInfo:
+            if (gState.companion.connected) {
+                gCompanion.sendDisplayCommand("toggle_info");
+            } else {
+                setToast("NO COMPANION", true, nowMs);
+            }
+            break;
+
+        case Action::DispRefresh:
+            if (gState.companion.connected) {
+                gCompanion.sendDisplayCommand("refresh");
+                setToast("TV:REFRESH", false, nowMs);
+            } else {
+                setToast("NO COMPANION", true, nowMs);
+            }
+            break;
+
         case Action::Refresh:
             if (gState.companion.connected) {
                 gCompanion.sendRefresh();
@@ -537,6 +580,10 @@ void loop() {
 
     // 1. Poll bidirectional companion protocol (USB CDC + BLE GATT)
     if (gCompanion.update(gState, nowMs)) {
+        if (gState.companion.pendingDispToast[0] != '\0') {
+            setToast(gState.companion.pendingDispToast, gState.companion.pendingDispAmber, nowMs);
+            gState.companion.pendingDispToast[0] = '\0';
+        }
         gState.dirty = true;
     }
 

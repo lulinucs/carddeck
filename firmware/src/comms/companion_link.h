@@ -26,8 +26,10 @@ public:
 
     CompanionChannel activeChannel() const { return activeChannel_; }
 
-    void sendHello();
+    void sendHello(const char* currentMode = "MEDIA");
     void sendPong();
+    void sendMode(const char* modeName);
+    void sendDisplayCommand(const char* cmd);
     void sendMasterVolumeDelta(int8_t delta);
     void sendMasterMuteToggle();
     void sendAppVolumeDelta(const char* appId, int8_t delta);

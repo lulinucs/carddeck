@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CardDeck Display Loader</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #050806; color: #38ff80;
+      font-family: "DejaVu Sans Mono", "Droid Sans Mono", "Courier New", monospace;
+    }
+    .wrap {
+      position: absolute; top: 50%; left: 50%;
+      width: 480px; margin-left: -240px; margin-top: -90px;
+      padding: 24px; background: #0a130d; border: 2px solid #1cb256;
+      text-align: center;
+    }
+    .title { font-size: 22px; font-weight: bold; letter-spacing: 2px; margin-bottom: 10px; }
+    .status { font-size: 14px; color: #ffb81c; margin-bottom: 8px; }
+    .detail { font-size: 12px; color: #1cb256; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="title">CARDDECK REMOTE DISPLAY</div>
+    <div id="st" class="status">SEARCHING FOR COMPANION SERVER...</div>
+    <div id="dt" class="detail">OFFLINE BOOTSTRAP LOADER</div>
+  </div>
+  <script>
+    (function () {
+      "use strict";
+      var PORT = 47321;
+      var DEFAULT_HOSTS = ["192.168.0.27", "carddeck.local"];
+      var BACKOFF = [1500, 2500, 4000, 6000, 10000];
+      var attempt = 0;
+
+      function getParam(name) {
+        var m = window.location.search.match(new RegExp("[?&]" + name + "=([^&]+)"));
+        return m ? decodeURIComponent(m[1]) : "";
+      }
+
+      function buildCandidates() {
+        var list = [];
+        function add(h) {
+          if (h && list.indexOf(h) === -1) list.push(h);
+        }
+        add(getParam("host"));
+        try { add(window.localStorage.getItem("carddeck_last_host")); } catch (e) {}
+        for (var i = 0; i < DEFAULT_HOSTS.length; i++) add(DEFAULT_HOSTS[i]);
+        return list;
+      }
+
+      function setMsg(status, detail) {
+        var s = document.getElementById("st");
+        var d = document.getElementById("dt");
+        if (s) s.textContent = status;
+        if (d) d.textContent = detail;
+      }
+
+      function probeList(hosts, idx) {
+        if (idx >= hosts.length) {
+          attempt++;
+          var wait = BACKOFF[Math.min(attempt - 1, BACKOFF.length - 1)];
+          setMsg("SERVER OFFLINE — RETRYING IN " + Math.round(wait / 1000) + "s", "CHECKED: " + hosts.join(", "));
+          window.setTimeout(runCycle, wait);
+          return;
+        }
+        var host = hosts[idx];
+        var base = "http://" + host + ":" + PORT;
+        setMsg("PROBING " + host + ":" + PORT + "...", "ATTEMPT #" + (attempt + 1));
+
+        var xhr = new XMLHttpRequest();
+        xhr.open("GET", base + "/api/health?_=" + (new Date().getTime()), true);
+        xhr.timeout = 2200;
+        var done = false;
+        function next() {
+          if (done) return;
+          done = true;
+          probeList(hosts, idx + 1);
+        }
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4 || done) return;
+          if (xhr.status === 200) {
+            try {
+              var obj = JSON.parse(xhr.responseText);
+              if (obj && obj.ok && obj.service === "carddeck-display") {
+                done = true;
+                try { window.localStorage.setItem("carddeck_last_host", host); } catch (e) {}
+                setMsg("CONNECTED — LOADING DISPLAY...", base);
+                window.location.replace(base + "/");
+                return;
+              }
+            } catch (e) {}
+          }
+          next();
+        };
+        xhr.ontimeout = next;
+        xhr.onerror = next;
+        try { xhr.send(); } catch (e) { next(); }
+      }
+
+      function runCycle() {
+        probeList(buildCandidates(), 0);
+      }
+
+      runCycle();
+    })();
+  </script>
+</body>
+</html>

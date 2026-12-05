@@ -1,0 +1,664 @@
+/* CardDeck Remote Display — Legacy Android 5/6 Compatible Retro CRT Theme
+ * No CSS Grid, no CSS Custom Properties (var()), no external fonts, zero heavy animations.
+ */
+
+* {
+  -webkit-box-sizing: border-box;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: #050806;
+  color: #38ff80;
+  font-family: "DejaVu Sans Mono", "Droid Sans Mono", "Liberation Mono", "Courier New", monospace;
+  font-size: 14px;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.clearfix {
+  clear: both;
+}
+
+/* TOP BAR */
+#topbar {
+  width: 100%;
+  height: 36px;
+  line-height: 36px;
+  background-color: #08100a;
+  border-bottom: 2px solid #14522c;
+  padding: 0 12px;
+  overflow: hidden;
+}
+
+.tb-left {
+  float: left;
+}
+
+.tb-right {
+  float: right;
+}
+
+.brand {
+  font-size: 18px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  color: #38ff80;
+  margin-right: 10px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 7px;
+  margin-right: 6px;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 16px;
+  border: 1px solid #14522c;
+  background-color: #0a130d;
+  vertical-align: middle;
+}
+
+.badge-green {
+  color: #38ff80;
+  border-color: #1cb256;
+}
+
+.badge-amber {
+  color: #ffb81c;
+  border-color: #c48410;
+}
+
+.badge-red {
+  color: #ff5838;
+  border-color: #ff5838;
+}
+
+.badge-dim {
+  color: #1cb256;
+  border-color: #14522c;
+}
+
+.clock {
+  font-size: 16px;
+  font-weight: bold;
+  color: #38ff80;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* MAIN STAGE */
+.stage {
+  position: absolute;
+  top: 38px;
+  bottom: 26px;
+  left: 0;
+  right: 0;
+  padding: 8px;
+  overflow: hidden;
+}
+
+.col-left {
+  float: left;
+  width: 55%;
+  height: 100%;
+  padding-right: 6px;
+}
+
+.col-right {
+  float: left;
+  width: 45%;
+  height: 100%;
+  padding-left: 6px;
+}
+
+.panel {
+  background-color: #0a130d;
+  border: 1px solid #14522c;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+
+.panel-full {
+  width: 100%;
+  height: 100%;
+  margin-bottom: 0;
+  padding: 14px 16px;
+}
+
+.panel-hdr {
+  border-bottom: 1px solid #123620;
+  padding-bottom: 4px;
+  margin-bottom: 7px;
+  overflow: hidden;
+}
+
+.hdr-title {
+  float: left;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  color: #38ff80;
+}
+
+.hdr-tag {
+  float: right;
+  font-size: 12px;
+  font-weight: bold;
+  color: #1cb256;
+}
+
+.tag-amber {
+  color: #ffb81c;
+}
+
+/* OVERVIEW MEDIA */
+.now-row {
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.play-icon {
+  float: left;
+  width: 34px;
+  height: 34px;
+  line-height: 32px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: bold;
+  border: 1px solid #1cb256;
+  background-color: #050806;
+  color: #38ff80;
+  margin-right: 10px;
+}
+
+.play-icon-amber {
+  border-color: #ffb81c;
+  color: #ffb81c;
+}
+
+.now-text {
+  overflow: hidden;
+}
+
+.track-title {
+  font-size: 17px;
+  font-weight: bold;
+  color: #38ff80;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-artist {
+  font-size: 13px;
+  color: #1cb256;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.vol-row {
+  overflow: hidden;
+  padding-top: 4px;
+  border-top: 1px solid #0f2c1a;
+}
+
+.vol-lbl {
+  float: left;
+  width: 62px;
+  font-size: 12px;
+  font-weight: bold;
+  color: #1cb256;
+  line-height: 18px;
+}
+
+.vol-val {
+  float: right;
+  width: 56px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: bold;
+  color: #38ff80;
+  line-height: 18px;
+}
+
+/* SEGMENTED RETRO BARS */
+.seg-bar {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 0;
+  line-height: 0;
+}
+
+.seg {
+  display: inline-block;
+  width: 8px;
+  height: 12px;
+  margin-right: 3px;
+  background-color: #0d2616;
+}
+
+.seg-bar-lg .seg {
+  width: 10px;
+  height: 14px;
+  margin-right: 3px;
+}
+
+.seg-bar-xl .seg {
+  width: 15px;
+  height: 24px;
+  margin-right: 4px;
+}
+
+.seg-green {
+  background-color: #38ff80;
+}
+
+.seg-mid {
+  background-color: #1cb256;
+}
+
+.seg-amber {
+  background-color: #ffb81c;
+}
+
+.seg-red {
+  background-color: #ff5838;
+}
+
+/* MIXER ROWS */
+.mixer-row {
+  overflow: hidden;
+  padding: 4px 2px;
+  border-bottom: 1px solid #0d2215;
+}
+
+.mixer-row:last-child {
+  border-bottom: none;
+}
+
+.mx-name {
+  float: left;
+  width: 112px;
+  font-size: 13px;
+  color: #38ff80;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mx-pin {
+  color: #ffb81c;
+  margin-right: 3px;
+}
+
+.mx-val {
+  float: right;
+  width: 48px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: bold;
+  color: #38ff80;
+}
+
+.val-amber {
+  color: #ffb81c !important;
+}
+
+.val-red {
+  color: #ff5838 !important;
+}
+
+.val-dim {
+  color: #14522c !important;
+}
+
+/* MACROS STRIP */
+.macro-strip {
+  overflow: hidden;
+}
+
+.macro-chip {
+  float: left;
+  width: 32%;
+  margin-right: 1.3%;
+  margin-bottom: 4px;
+  padding: 3px 5px;
+  background-color: #050806;
+  border: 1px solid #14522c;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.macro-key {
+  color: #ffb81c;
+  font-weight: bold;
+  margin-right: 4px;
+}
+
+/* SYSTEM MONITOR */
+.gauge-row {
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.g-lbl {
+  float: left;
+  width: 36px;
+  font-size: 13px;
+  font-weight: bold;
+  color: #1cb256;
+  line-height: 14px;
+}
+
+.g-val {
+  float: right;
+  width: 96px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: bold;
+  color: #38ff80;
+  line-height: 14px;
+}
+
+.meta-line {
+  overflow: hidden;
+  padding: 5px 0;
+  margin-top: 4px;
+  border-top: 1px solid #123620;
+  border-bottom: 1px solid #123620;
+  font-size: 12px;
+  color: #1cb256;
+}
+
+.meta-right {
+  float: right;
+}
+
+.procs-wrap {
+  margin-top: 6px;
+}
+
+.proc-hdr {
+  font-size: 11px;
+  font-weight: bold;
+  color: #ffb81c;
+  margin-bottom: 3px;
+  overflow: hidden;
+}
+
+.proc-hdr-r {
+  float: right;
+}
+
+.proc-row {
+  overflow: hidden;
+  font-size: 12px;
+  padding: 2px 0;
+  color: #1cb256;
+}
+
+.proc-row-top {
+  color: #38ff80;
+  font-weight: bold;
+}
+
+.proc-name {
+  float: left;
+  width: 55%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.proc-stat {
+  float: right;
+  text-align: right;
+}
+
+/* HERMES */
+.hermes-line {
+  font-size: 12px;
+  color: #1cb256;
+}
+
+/* FOLLOW MODE LARGE LAYOUTS */
+.follow-pane {
+  width: 100%;
+  height: 100%;
+}
+
+.fl-media-hero {
+  padding: 26px 12px;
+  text-align: center;
+}
+
+.fl-play-badge {
+  display: inline-block;
+  padding: 6px 16px;
+  border: 2px solid #38ff80;
+  font-size: 20px;
+  font-weight: bold;
+  margin-bottom: 14px;
+}
+
+.fl-track-title {
+  font-size: 30px;
+  font-weight: bold;
+  color: #38ff80;
+  margin-bottom: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fl-track-artist {
+  font-size: 20px;
+  color: #1cb256;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vol-row-xl {
+  margin-top: 22px;
+  padding-top: 14px;
+}
+
+.vol-row-xl .vol-lbl {
+  width: 110px;
+  font-size: 16px;
+  line-height: 26px;
+}
+
+.vol-val-xl {
+  width: 82px;
+  font-size: 24px;
+  line-height: 26px;
+}
+
+.mixer-list-lg .mixer-row {
+  padding: 8px 4px;
+}
+
+.mixer-list-lg .mx-name {
+  width: 170px;
+  font-size: 18px;
+}
+
+.mixer-list-lg .mx-val {
+  width: 72px;
+  font-size: 18px;
+}
+
+.fl-macros-pages {
+  overflow: hidden;
+}
+
+.fl-macro-page {
+  margin-bottom: 12px;
+}
+
+.fl-macro-page-title {
+  font-size: 14px;
+  font-weight: bold;
+  color: #ffb81c;
+  margin-bottom: 6px;
+}
+
+.fl-macro-card {
+  float: left;
+  width: 32%;
+  margin-right: 1.3%;
+  margin-bottom: 8px;
+  padding: 10px;
+  background-color: #050806;
+  border: 1px solid #1cb256;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.fl-sys-left {
+  float: left;
+  width: 58%;
+  padding-right: 14px;
+}
+
+.fl-sys-right {
+  float: left;
+  width: 42%;
+  padding-left: 14px;
+  border-left: 1px solid #123620;
+}
+
+.gauge-row-lg {
+  margin-bottom: 14px;
+}
+
+.gauge-row-lg .g-lbl {
+  width: 52px;
+  font-size: 17px;
+  line-height: 18px;
+}
+
+.gauge-row-lg .g-val {
+  width: 120px;
+  font-size: 17px;
+  line-height: 18px;
+}
+
+.meta-line-lg {
+  font-size: 15px;
+  padding: 10px 0;
+}
+
+.procs-list-lg .proc-row {
+  font-size: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid #0d2215;
+}
+
+.fl-hermes-box {
+  padding: 20px 10px;
+  font-size: 18px;
+  line-height: 2.0;
+  color: #1cb256;
+}
+
+.fl-hermes-note {
+  margin-top: 16px;
+  padding: 8px 12px;
+  border: 1px solid #c48410;
+  color: #ffb81c;
+  font-size: 14px;
+}
+
+/* FOOTER */
+#footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 24px;
+  line-height: 24px;
+  background-color: #08100a;
+  border-top: 1px solid #14522c;
+  padding: 0 12px;
+  font-size: 11px;
+  color: #14522c;
+  overflow: hidden;
+}
+
+.footer-right {
+  float: right;
+}
+
+/* OFFLINE RECOVERY OVERLAY */
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(5, 8, 6, 0.94);
+  z-index: 100;
+}
+
+.offline-box {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 440px;
+  margin-left: -220px;
+  margin-top: -70px;
+  padding: 20px;
+  background-color: #0a130d;
+  border: 2px solid #ffb81c;
+  text-align: center;
+}
+
+.offline-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffb81c;
+  margin-bottom: 8px;
+}
+
+.offline-sub {
+  font-size: 13px;
+  color: #1cb256;
+  margin-bottom: 10px;
+}
+
+.offline-retry {
+  font-size: 14px;
+  font-weight: bold;
+  color: #38ff80;
+}
+
+/* SOFTWARE BLACKOUT REST SCREEN */
+.blackout {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #000000;
+  z-index: 200;
+}

@@ -2,9 +2,10 @@
 
 Central física **multiplataforma (Windows e Linux / Pop!_OS 24.04)** de controle multimídia, mixer de áudio, macros e monitoramento para **M5Stack Cardputer (ESP32-S3)**, com firmware único agnóstico de SO e interface retrô fósforo-verde/âmbar (240 × 135 px).
 
-## Estado Atual — Fase 4 (Macros + System Monitor — `v0.4.0`)
+## Estado Atual — Remote Display (`v0.5.0`) + Fases 1–4 Validadas
 
-- **Fases 1, 2 e 3 validadas fisicamente** e **Fase 4 (`v0.4.0`) gravada e rodando ao vivo** no M5Stack Cardputer (`M5Cardputer` original, ESP32-S3 QFN56 rev v0.2, 8 MB Flash).
+- **Fases 1, 2, 3 e 4 validadas fisicamente** (incluindo controle 100% sem fio via **BLE HID + BLE GATT NUS**).
+- **CardDeck Remote Display (`v0.5.0`):** servidor HTTP leve somente leitura (`:47321`) + descoberta automática UDP em LAN (`:47322`) embarcados no mesmo companion, exibindo estado multimídia, mixer, macros, telemetria e standby do Hermes em tablet Android legado (**Genesis GT-1440**, Android `4.2.2` / API 17, `1280×800`), controlado exclusivamente pelo Cardputer (`Fn+O/H/P/I/R`). Veja [docs/REMOTE_DISPLAY.md](docs/REMOTE_DISPLAY.md).
 - **Backup integral de fábrica (8 MB)** salvo localmente e validado por SHA-256 + `esptool verify_flash` (instruções em [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)).
 - **Firmware único independente de SO (`firmware/`):**
   - Comunicação HID padrão (**USB HID** e **Bluetooth LE HID**) e protocolo bidirecional **NDJSON v1** operando automaticamente sobre **USB CDC** (com cabo) **e BLE GATT criptografado** (100% sem cabo, sem Wi-Fi/IP/DNS) — idêntico entre Windows e Linux ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
@@ -39,6 +40,9 @@ Central física **multiplataforma (Windows e Linux / Pop!_OS 24.04)** de control
 | `Fn + T` (ou `Fn + B`) | Alternar transporte HID ativo (`USB` ↔ `BLE`, salvo na NVS) |
 | `Fn + X` (2× em até 4 s) | Remover todos os pareamentos BLE salvos |
 | `Fn + -` / `Fn + =` (ou `Fn + [` / `]`) | Diminuir / aumentar brilho da tela (salvo na NVS) |
+| `Fn + O` / `Fn + H` | Remote Display: alternar `OVERVIEW` ↔ `FOLLOW` / voltar para `OVERVIEW` |
+| `Fn + P` | Remote Display: ligar/desligar tela preta de descanso por software |
+| `Fn + I` / `Fn + R` | Remote Display: alternar detalhes extras / forçar atualização |
 | Botão lateral `G0` | Desperta a tela ou alterna entre `MEDIA` e `SYSTEM` |
 
 ## Serviço Companion (Windows)
@@ -97,6 +101,7 @@ cd firmware
 - **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
 - **Fase 2 — Wireless (BLE HID):** concluída e validada fisicamente.
 - **Fase 3 — Audio Mixer & Companion + Arquitetura Multiplataforma:** concluída e validada fisicamente.
-- **Fase 4 — Macros e System Monitor (Windows):** implementada, gravada e conectada ao vivo (`v0.4.0` — aguardando validação física de macros e telemetria).
+- **Fase 4 — Macros, System Monitor e Companion 100% BLE:** concluída e validada sem cabo (ajuste fino de alguns atalhos de macros registrado no backlog).
+- **Fase 4.5 — CardDeck Remote Display (`v0.5.0`):** servidor HTTP LAN-only embarcado + descoberta UDP + interface ES5 retrô + controle pelo Cardputer + provisionamento do tablet Genesis GT-1440 via ADB.
 - **Fase 4B — Backend Linux (Pop!_OS 24.04 / Wayland & X11):** implementação completa de `backends/linux/` (PipeWire/PulseAudio, MPRIS D-Bus, `psutil` + `lm-sensors` + GPU e macros respeitando Wayland/X11), mantendo o mesmo protocolo v1 e firmware único.
 - **Fase 5 — Hermes:** integração com painel de agentes, cotas e notificações.

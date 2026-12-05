@@ -163,6 +163,8 @@ struct CompanionState {
     MacrosDeckState macros;
     SystemTelemetry sys;
     PendingHidChord pendingHidKey;
+    char pendingDispToast[20] = {0};
+    bool pendingDispAmber = false;
 };
 
 struct DeviceStatus {

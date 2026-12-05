@@ -43,6 +43,13 @@ enum class Action : uint8_t {
     BrightnessUp,
     ToggleTransport,
     ClearBleBonds,
+
+    // Remote Display controls (Fn layer)
+    DispToggleMode,
+    DispOverview,
+    DispToggleBlackout,
+    DispToggleInfo,
+    DispRefresh,
 };
 
 inline bool isActionRepeatable(Action action) {
@@ -79,6 +86,11 @@ inline Action mapKeyToAction(uint8_t baseKeyCode, bool fnHeld) {
             case 't':
             case 'b': return Action::ToggleTransport;
             case 'x': return Action::ClearBleBonds;
+            case 'o': return Action::DispToggleMode;
+            case 'h': return Action::DispOverview;
+            case 'p': return Action::DispToggleBlackout;
+            case 'i': return Action::DispToggleInfo;
+            case 'r': return Action::DispRefresh;
             case ',': return Action::PrevMode;
             case '/': return Action::NextMode;
             case ';': return Action::NavUp;
