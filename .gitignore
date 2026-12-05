@@ -1,0 +1,40 @@
+# Build artifacts (PlatformIO / C++)
+.pio/
+firmware/.pio/
+firmware/.vscode/
+*.elf
+*.bin
+*.map
+*.o
+*.d
+*.a
+
+# Binary flash backups (never commit raw firmware dumps)
+backups/*.bin
+backups/*.img
+backups/*.raw
+
+# Python / Companion service
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Secrets & local machine configs
+.env
+*.local.json
+*.local.yaml
+*.local.toml
+secrets/
+credentials/
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.idea/
