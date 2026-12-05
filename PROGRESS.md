@@ -1,8 +1,13 @@
 # CardDeck — Progresso, Decisões Técnicas e Matriz de Validação
 
-## Estado Atual — Consolidação `v0.6.0`
+## Estado Atual — Consolidação `v0.6.0` + Mouse Bridge Etapa 1 (`v0.6.1`)
 
-- **Versão baseline preservada:** tag Git `v0.5.0` (`5ba2297`).
+- **Versões baseline preservadas:** tags Git `v0.5.0` (`5ba2297`) e `v0.6.0` (`18f846f`).
+- **Mouse Bridge Nativo — Etapa 1 (Atalho Manual, opcional, desativado por padrão em `config/mouse_bridge.json`):**
+  - Captura Windows (`WH_MOUSE_LL` somente quando ativo + `RegisterHotKey` `Ctrl+Alt+G` / emergência `Ctrl+Alt+Esc` + liberação em suspensão/queda/timeout) e scaffold Linux preparados.
+  - Canal TCP autenticado LAN-only (`:47323`, `TCP_NODELAY`, `30 Hz` coalescido, cliques ordenados, heartbeat `1 s` / timeout `2,5 s`).
+  - APK `v0.6.1` (`24,4 KB`, **`31,4 MB` RAM PSS**) com `CursorOverlayView` (sem `SYSTEM_ALERT_WINDOW`, dirty-rect sem redesenhar WebView) e cliques locais via `webView.dispatchTouchEvent`, instalado e conectado ao vivo no Genesis GT-1440 (`192.168.0.57`).
+  - **Etapa 2 (travessia automática de borda)** deliberadamente aguardando validação física da Etapa 1 com o usuário.
 - **Mudança de paradigma concluída:** `PC ↔ Companion ↔ Tablet Genesis` opera como plataforma principal independente; o M5Stack Cardputer (`v0.6.0` compilado sem Hermes e com `Fn+L`) segue suportado como periférico opcional.
 - **Auditoria de desempenho e otimizações validadas:**
   - CPU do companion caiu de **`21,93%`** (`87,7%` de 1 núcleo) para **`0,90%`** (`3,6%` de 1 núcleo) — **24,4× menos CPU**.
@@ -22,8 +27,10 @@
 - [x] Protocolo NDJSON v1 (`test_protocol.py` — 5/5 OK).
 - [x] Arquitetura de backends Windows/Linux e rejeição de macros não autorizadas (`test_backends.py` — 4/4 OK).
 - [x] API HTTP autenticada, anti-CSRF (`403`), cross-origin (`403`), não autenticado (`401`), cookie `HttpOnly`, ausência de Hermes, persistência de tema, confirmação obrigatória de macros disruptivas, controles OS sem Cardputer e trava de instância única (`test_remote_display.py` — 7/7 OK).
+- [x] Mouse Bridge Etapa 1: desativado por padrão, rejeição de token inválido, toggle seguro sem tablet, coalescência de movimentos (`30 Hz`), cliques ordenados, liberação de emergência, perda de foco (`R`) e timeout de heartbeat (`test_mouse_bridge.py` — 4/4 OK).
 
 ### Testes Validados no Hardware Real (PC Windows + Genesis GT-1440 + Cardputer)
+- [x] **Mouse Bridge (Etapa 1) ao vivo no GT-1440:** `CardDeckDisplay.apk` `v0.6.1` (`24,4 KB`, **`31,4 MB` RAM PSS**), conexão TCP autenticada `:47323` (`192.168.0.57`, **RTT `16,0 ms`**), atalhos registrados sem conflito (`Ctrl+Alt+G` / `Ctrl+Alt+Esc`) e CPU do companion inalterada (**`0,88%`**). Aguardando validação física de uso do mouse + cliques com o usuário antes da Etapa 2 (travessia automática).
 - [x] **Cenários 1, 2 e 3 (Independência):** companion iniciado com `--no-cardputer --no-ble`, servindo volume, mídia e estado ao vivo sem Bluetooth e sem Cardputer.
 - [x] **Cenários 4 e 6 (Volume & Audio Mixer no tablet):** toques reais no GT-1440 ajustaram volume e mute do Firefox (`100% → 95% → MUTE → UNMUTE`) com autenticação `HttpOnly` e feedback instantâneo; latência E2E medida de `17,8 ms`.
 - [x] **Cenários 5, 7 e 8 (Mídia, Macros e System Monitor sem Cardputer):** endpoints SMTC (`play_pause`/`next`/`prev`), macros diretas no SO e telemetria desacoplada validados.

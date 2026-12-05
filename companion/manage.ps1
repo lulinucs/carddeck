@@ -18,6 +18,7 @@ param(
     [string]$Action = "status",
     [switch]$NoBluetooth,
     [switch]$NoCardputer,
+    [switch]$EnableMouseBridge,
     [int]$HttpPort = 47321,
     [int]$VolStep = 5,
     [int]$Tail = 40
@@ -59,10 +60,11 @@ function Get-CompanionProcesses {
 function Save-ServiceOptions {
     New-Item -ItemType Directory -Force -Path $StateDir, $LogDir | Out-Null
     $opts = @{
-        no_bluetooth = [bool]$NoBluetooth
-        no_cardputer = [bool]$NoCardputer
-        http_port    = $HttpPort
-        vol_step     = $VolStep
+        no_bluetooth        = [bool]$NoBluetooth
+        no_cardputer        = [bool]$NoCardputer
+        enable_mouse_bridge = [bool]$EnableMouseBridge
+        http_port           = $HttpPort
+        vol_step            = $VolStep
     }
     $opts | ConvertTo-Json | Set-Content -Path $OptionsFile -Encoding UTF8
 }
@@ -78,6 +80,7 @@ function Build-CompanionArgString {
     $argsList += @("--http-port", "$port", "--vol-step", "$step")
     if ($opts -and $opts.no_bluetooth) { $argsList += "--no-ble" }
     if ($opts -and $opts.no_cardputer) { $argsList += "--no-cardputer" }
+    if ($opts -and $opts.enable_mouse_bridge) { $argsList += "--enable-mouse-bridge" }
     return ($argsList -join " ")
 }
 
@@ -161,8 +164,10 @@ function Configure-LanFirewall {
 
     $tcpRule = "CardDeck Remote Display HTTP (LAN)"
     $udpRule = "CardDeck Remote Display UDP Discovery (LAN)"
+    $mbRule  = "CardDeck Mouse Bridge TCP (LAN)"
     Remove-NetFirewallRule -DisplayName $tcpRule -ErrorAction SilentlyContinue
     Remove-NetFirewallRule -DisplayName $udpRule -ErrorAction SilentlyContinue
+    Remove-NetFirewallRule -DisplayName $mbRule  -ErrorAction SilentlyContinue
 
     New-NetFirewallRule `
         -DisplayName $tcpRule `
@@ -184,7 +189,17 @@ function Configure-LanFirewall {
         -Profile Private `
         -Program $PythonWExe | Out-Null
 
-    Write-Host "Scoped LAN-only (LocalSubnet, Private profile) firewall rules installed for TCP $HttpPort and UDP 47322." -ForegroundColor Green
+    New-NetFirewallRule `
+        -DisplayName $mbRule `
+        -Direction Inbound `
+        -Action Allow `
+        -Protocol TCP `
+        -LocalPort 47323 `
+        -RemoteAddress LocalSubnet `
+        -Profile Private `
+        -Program $PythonWExe | Out-Null
+
+    Write-Host "Scoped LAN-only (LocalSubnet, Private profile) firewall rules installed for TCP $HttpPort, UDP 47322, and TCP 47323." -ForegroundColor Green
 }
 
 switch ($Action) {

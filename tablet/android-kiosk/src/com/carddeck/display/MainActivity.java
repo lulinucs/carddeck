@@ -32,6 +32,8 @@ import android.widget.TextView;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.json.JSONObject;
+
 /**
  * Minimal read-only CardDeck Remote Display kiosk activity for legacy Android (API 17+).
  * Acts as dedicated Home Launcher, UDP LAN server discoverer, watchdog, and passive WebView host.
@@ -48,6 +50,8 @@ public class MainActivity extends Activity {
     private final Object watchdogLock = new Object();
 
     private WebView webView;
+    private CursorOverlayView cursorOverlay;
+    private MouseBridgeClient mouseBridgeClient;
     private LinearLayout statusOverlay;
     private TextView statusTitle;
     private TextView statusDetail;
@@ -219,6 +223,14 @@ public class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT
         ));
 
+        // Lightweight in-app cursor overlay for Mouse Bridge (zero special overlay permissions)
+        cursorOverlay = new CursorOverlayView(this);
+        root.addView(cursorOverlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        mouseBridgeClient = new MouseBridgeClient(this, uiHandler, webView, cursorOverlay);
+
         // Native dark retro overlay (handles server-offline-before-boot & WebView error recovery)
         statusOverlay = new LinearLayout(this);
         statusOverlay.setOrientation(LinearLayout.VERTICAL);
@@ -284,6 +296,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         running = false;
+        if (mouseBridgeClient != null) {
+            mouseBridgeClient.notifyPauseAndStop();
+        }
         uiHandler.removeCallbacks(keepSystemUiHidden);
         try {
             unregisterReceiver(netReceiver);
@@ -404,20 +419,28 @@ public class MainActivity extends Activity {
                         attempt = 0;
                         consecutiveHealthFails = 0;
                         loadServerUrl(found);
+                        syncMouseBridgeFromHealth(found);
                         sleepWatchdog(3500);
                     } else {
+                        if (mouseBridgeClient != null) {
+                            mouseBridgeClient.stop();
+                        }
                         long waitMs = Math.min(8000L, 2000L + (attempt * 1000L));
                         sleepWatchdog(waitMs);
                     }
                 } else {
                     // Page is loaded: periodically verify server health & detect IP changes.
-                    boolean ok = ServerDiscovery.probeHealth(currentUrl, 2000);
-                    if (ok) {
+                    JSONObject health = ServerDiscovery.probeHealthInfo(currentUrl, 2000);
+                    if (health != null) {
                         consecutiveHealthFails = 0;
+                        applyMouseBridgeHealth(currentUrl, health);
                         sleepWatchdog(5000);
                     } else {
                         consecutiveHealthFails++;
                         if (consecutiveHealthFails >= 2) {
+                            if (mouseBridgeClient != null) {
+                                mouseBridgeClient.stop();
+                            }
                             // Server may have moved to a new DHCP IP — run UDP rediscovery.
                             String rediscovered = ServerDiscovery.discoverServer(MainActivity.this, false);
                             if (rediscovered != null) {
@@ -425,10 +448,10 @@ public class MainActivity extends Activity {
                                     Log.i(TAG, "Companion IP changed: " + currentUrl + " -> " + rediscovered);
                                     consecutiveHealthFails = 0;
                                     loadServerUrl(rediscovered);
+                                    syncMouseBridgeFromHealth(rediscovered);
                                 } else {
-                                    // Same IP came back online; JS polling recovers automatically,
-                                    // reset fail count.
                                     consecutiveHealthFails = 0;
+                                    syncMouseBridgeFromHealth(rediscovered);
                                 }
                             }
                         }
@@ -439,6 +462,26 @@ public class MainActivity extends Activity {
                 Log.w(TAG, "Watchdog exception: " + e.getMessage());
                 sleepWatchdog(3000);
             }
+        }
+    }
+
+    private void syncMouseBridgeFromHealth(String baseUrl) {
+        JSONObject health = ServerDiscovery.probeHealthInfo(baseUrl, 1500);
+        if (health != null) {
+            applyMouseBridgeHealth(baseUrl, health);
+        }
+    }
+
+    private void applyMouseBridgeHealth(String baseUrl, JSONObject health) {
+        if (mouseBridgeClient == null || health == null) return;
+        int mbPort = health.optInt("mouse_bridge_port", 0);
+        if (mbPort >= 1024 && mbPort <= 65535) {
+            try {
+                String host = Uri.parse(baseUrl).getHost();
+                mouseBridgeClient.configure(host, mbPort);
+            } catch (Exception ignored) {}
+        } else {
+            mouseBridgeClient.stop();
         }
     }
 

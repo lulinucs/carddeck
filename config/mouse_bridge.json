@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "port": 47323,
+  "toggle_hotkey": "ctrl+alt+g",
+  "emergency_hotkey": "ctrl+alt+escape",
+  "max_hz": 30,
+  "sensitivity": 1.0,
+  "heartbeat_timeout_s": 2.5
+}

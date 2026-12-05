@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .backends import create_backend
 from .backends.base import EMPTY_MEDIA, PlatformBackend
 from .ble_link import CardDeckBleLink
+from .mouse_bridge import MouseBridgeConfig, MouseBridgeServer
 from .protocol import (
     build_disp_ack,
     build_hid_key,
@@ -77,6 +78,7 @@ class CompanionService:
         enable_bluetooth: bool = True,
         enable_cardputer: bool = True,
         vol_step: int = DEFAULT_VOL_STEP,
+        enable_mouse_bridge: bool = False,
     ) -> None:
         if config_dir is None:
             config_dir = Path(__file__).resolve().parents[2] / "config"
@@ -104,6 +106,10 @@ class CompanionService:
             vol_step=vol_step,
         )
         self._auth = DisplayAuthManager(config_dir)
+        self._mouse_bridge = MouseBridgeServer(
+            auth_manager=self._auth,
+            config=MouseBridgeConfig.load(config_dir, force_enable=enable_mouse_bridge),
+        )
         self._http_server: Optional[RemoteDisplayServer] = (
             RemoteDisplayServer(
                 self._shared,
@@ -111,6 +117,7 @@ class CompanionService:
                 action_handler=self.execute_http_action,
                 artwork_provider=self._backend.media.get_artwork,
                 auth_manager=self._auth,
+                mouse_bridge_stats_provider=self._mouse_bridge.get_stats,
             )
             if enable_remote_display
             else None
@@ -523,6 +530,10 @@ class CompanionService:
         if self._http_server is not None:
             self._http_server.start()
 
+        # Start optional Mouse Bridge only when explicitly enabled in config or CLI
+        if self._mouse_bridge.enabled:
+            self._mouse_bridge.start()
+
         # Start independent telemetry & media collectors asynchronously
         self._telemetry_thread = threading.Thread(
             target=self._telemetry_worker, name="carddeck-telemetry", daemon=True
@@ -620,6 +631,7 @@ class CompanionService:
         finally:
             self._stop_event.set()
             self._media_wake.set()
+            self._mouse_bridge.stop()
             if self._http_server is not None:
                 self._http_server.stop()
             if self._telemetry_thread is not None:

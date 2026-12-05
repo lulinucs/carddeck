@@ -559,6 +559,7 @@ class RemoteDisplayServer:
         action_handler: Optional[Callable[[str, Dict[str, Any]], Tuple[bool, str, int]]] = None,
         artwork_provider: Optional[Callable[[], Tuple[Optional[bytes], str, int]]] = None,
         auth_manager: Optional[DisplayAuthManager] = None,
+        mouse_bridge_stats_provider: Optional[Callable[[], Dict[str, Any]]] = None,
     ) -> None:
         self._state = state
         self._http_port = http_port
@@ -566,6 +567,7 @@ class RemoteDisplayServer:
         self._action_handler = action_handler
         self._artwork_provider = artwork_provider
         self._auth = auth_manager if auth_manager is not None else DisplayAuthManager(None)
+        self._mouse_stats_provider = mouse_bridge_stats_provider
         self._server: Optional[ThreadingHTTPServer] = None
         self._thread: Optional[threading.Thread] = None
         self._discovery = _DiscoveryResponder(http_port=http_port, discovery_port=discovery_port)
@@ -587,6 +589,7 @@ class RemoteDisplayServer:
         action_handler = self._action_handler
         artwork_provider = self._artwork_provider
         auth = self._auth
+        mouse_stats_provider = self._mouse_stats_provider
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
@@ -735,15 +738,23 @@ class RemoteDisplayServer:
                         cache_control="private, max-age=300",
                     )
                 elif path == "/api/health":
-                    self._send_json(
-                        {
-                            "ok": True,
-                            "v": PROTOCOL_VERSION,
-                            "service": "carddeck-display",
-                            "host": hostname,
-                            "port": http_port,
-                        }
-                    )
+                    health_payload: Dict[str, Any] = {
+                        "ok": True,
+                        "v": PROTOCOL_VERSION,
+                        "service": "carddeck-display",
+                        "host": hostname,
+                        "port": http_port,
+                    }
+                    if mouse_stats_provider is not None:
+                        mb = mouse_stats_provider()
+                        if mb.get("enabled"):
+                            health_payload["mouse_bridge_port"] = mb.get("port")
+                    self._send_json(health_payload)
+                elif path == "/api/mouse_bridge":
+                    if mouse_stats_provider is not None:
+                        self._send_json(mouse_stats_provider())
+                    else:
+                        self._send_json({"enabled": False})
                 else:
                     self._send_bytes(HTTPStatus.NOT_FOUND, "text/plain; charset=utf-8", b"404 Not Found\n")
 

@@ -15,7 +15,8 @@ Plataforma **multiplataforma (Windows validado; arquitetura Linux / Pop!_OS 24.0
   - Telemetria completa: **`1.939 ms` (bloqueante) → `15,9 ms` em thread separada (0 ms de bloqueio)**.
   - Execução de comando de volume via HTTP (`POST /api/cmd`): **`17,8 ms` no servidor** (**< 20 ms** ponta a ponta).
 - **Remote Display interativo touch-first (`1280 × 800`, Android `4.2.2` / API 17):**
-  - APK quiosque próprio ([tablet/android-kiosk/](tablet/android-kiosk/), **`20,4 KB`**, zero dependências externas, **`30,9 MB` RAM PSS**), descoberta automática UDP `47322`, recuperação offline nativa e autenticação local provisionada via USB ADB (cookie `HttpOnly` + anti-CSRF + rate limit).
+  - APK quiosque próprio ([tablet/android-kiosk/](tablet/android-kiosk/), **`24,4 KB`**, zero dependências externas, **`31,4 MB` RAM PSS**), descoberta automática UDP `47322`, recuperação offline nativa e autenticação local provisionada via USB ADB (cookie `HttpOnly` + anti-CSRF + rate limit).
+  - **Mouse Bridge nativo (Etapa 1 — opcional, desativado por padrão):** canal TCP autenticado de baixa latência (`:47323`, `30 Hz` coalescido, cliques ordenados via `MotionEvent` local na WebView e cursor nativo em overlay sem permissões especiais). Ative com `.\companion\manage.ps1 install -EnableMouseBridge` e alterne com `Ctrl + Alt + G` (emergência: `Ctrl + Alt + Esc`). Veja [docs/MOUSE_BRIDGE.md](docs/MOUSE_BRIDGE.md).
   - **4 telas reais** (Hermes adiado para a próxima sprint):
     1. **Media Deck:** capa do álbum em cache, progresso, volume master e 6 botões grandes (`PREV`, `PLAY/PAUSE`, `NEXT`, `-5%`, `MUTE`, `+5%`) via WinRT SMTC / Win32 direto.
     2. **Audio Mixer:** Master + apps paginados (ordem estável, `-5%`, `+5%`, `MUTE`).

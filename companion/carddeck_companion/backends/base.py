@@ -290,6 +290,35 @@ class TelemetryBackend(ABC):
         return None
 
 
+class MouseCaptureBackend(ABC):
+    """Platform-specific physical mouse capture & global hotkey contract for Mouse Bridge."""
+
+    @property
+    def available(self) -> bool:
+        return False
+
+    @property
+    def is_captured(self) -> bool:
+        return False
+
+    def start(
+        self,
+        on_toggle: Any,
+        on_emergency_release: Any,
+        on_move_delta: Any,
+        on_button: Any,
+    ) -> bool:
+        """Start hotkey listener (without capturing mouse yet). Returns True if active."""
+        return False
+
+    def set_captured(self, captured: bool) -> bool:
+        """Enable or release physical mouse capture cleanly."""
+        return False
+
+    def stop(self) -> None:
+        """Release any capture and stop listeners."""
+
+
 class PlatformBackend(ABC):
     """Aggregates all OS-specific subsystems behind a uniform companion API."""
 

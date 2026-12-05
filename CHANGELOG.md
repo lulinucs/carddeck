@@ -1,5 +1,15 @@
 # Changelog — CardDeck
 
+## [0.6.1] — 2026-12-05 (Mouse Bridge Nativo — Etapa 1: Atalho Manual MVP)
+
+### Mouse Bridge Nativo (opcional, desativado por padrão)
+- Adicionada captura de mouse isolada por plataforma (`MouseCaptureBackend`):
+  - **Windows** (`backends/windows/mouse_capture.py`): `RegisterHotKey` com fallback automático (`Ctrl+Alt+G` para alternar, `Ctrl+Alt+Esc` emergência — zero custo quando inativo), hook `WH_MOUSE_LL` instalado somente durante a captura (evita cliques acidentais no desktop e restaura posição original), detecção de suspensão (`WM_POWERBROADCAST`) e liberação garantida ao encerrar processo.
+  - **Linux** (`backends/linux/mouse_capture.py`): scaffold preparado documentando restrições de X11 vs. Wayland (`xdg-desktop-portal` / `libei`, não validado em Linux).
+- Canal TCP persistente dedicado (`TCP_NODELAY=1`, porta `47323`, somente LAN) autenticado com o token provisionado (`AUTH <token>`), coalescência de movimentos (`30 Hz`, configurável `15..60 Hz`), cliques imediatos e ordenados, heartbeat bidirecional (`1 s` / timeout `2,5 s`) e endpoint de diagnóstico `/api/mouse_bridge`.
+- APK quiosque `v0.6.1` (`24,4 KB`, `31,4 MB` RAM PSS): `CursorOverlayView.java` (sem permissão `SYSTEM_ALERT_WINDOW`, invalidação parcial sem redesenhar WebView, oculto quando inativo) + `MouseBridgeClient.java` (despacho local de `MotionEvent` dentro da `WebView`, zero injeção global).
+- 4 novos testes unitários em `tests/test_mouse_bridge.py` (`20/20` passando) e documentação em [docs/MOUSE_BRIDGE.md](docs/MOUSE_BRIDGE.md).
+
 ## [0.6.0] — 2026-12-05 (Consolidação, Desempenho, Independência do Cardputer e Serviço Permanente)
 
 ### Mudança de Paradigma e Independência

@@ -97,12 +97,19 @@ public final class ServerDiscovery {
     }
 
     public static boolean probeHealth(String baseUrl, int timeoutMs) {
-        if (baseUrl == null || baseUrl.length() == 0) return false;
+        return probeHealthInfo(baseUrl, timeoutMs) != null;
+    }
+
+    /**
+     * Probes /api/health and returns the JSON object if healthy, or null otherwise.
+     */
+    public static JSONObject probeHealthInfo(String baseUrl, int timeoutMs) {
+        if (baseUrl == null || baseUrl.length() == 0) return null;
         HttpURLConnection conn = null;
         try {
             URL url = new URL(baseUrl + "/api/health");
             if (!isPrivateLanIp(url.getHost())) {
-                return false;
+                return null;
             }
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
@@ -111,7 +118,7 @@ public final class ServerDiscovery {
             conn.setUseCaches(false);
             int code = conn.getResponseCode();
             if (code != 200) {
-                return false;
+                return null;
             }
             BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
             StringBuilder sb = new StringBuilder();
@@ -121,9 +128,12 @@ public final class ServerDiscovery {
             }
             reader.close();
             JSONObject obj = new JSONObject(sb.toString());
-            return obj.optBoolean("ok", false) && "carddeck-display".equals(obj.optString("service"));
+            if (obj.optBoolean("ok", false) && "carddeck-display".equals(obj.optString("service"))) {
+                return obj;
+            }
+            return null;
         } catch (Exception e) {
-            return false;
+            return null;
         } finally {
             if (conn != null) {
                 conn.disconnect();
