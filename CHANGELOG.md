@@ -1,5 +1,13 @@
 # Changelog — CardDeck
 
+## [0.7.1] — 2026-12-05 (Controle de Brilho Real e Medidor de Bateria do Tablet)
+
+### Energia e Backlight do Tablet (`CardDeckDisplay.apk` `v0.7.1`, `28,4 KB`, `31,9 MB` RAM PSS)
+- **Telemetria real de bateria no tablet:** `MainActivity.java` registra `BroadcastReceiver` em `ACTION_BATTERY_CHANGED` expondo percentual (`level`), estado de carregamento (`AC` / `USB` / `BAT`), tensão em `mV` e temperatura (`°C`) para a interface via ponte `@JavascriptInterface` estritamente limitada (`CardDeckDevice`).
+- **Controle real do backlight LCD (`5..100%`):** ajustado diretamente via `WindowManager.LayoutParams.screenBrightness`, persistido em `SharedPreferences` (padrão econômico reduzido para `40%`, e brilho ADB padrão em `provision_tablet.ps1` reduzido de `165` para `90`).
+- **Economia real no modo Sleep:** o blackout (`Sleep`) agora também reduz fisicamente o backlight LCD para o mínimo do hardware (`1%` / `0.01f`), restaurando automaticamente o brilho configurado ao acordar (`Wake`).
+- **Interface de Energia na barra superior:** novo botão/pill ao vivo de bateria + brilho (`#btn-power`, codificado por cor verde/âmbar/vermelho) e modal **Tablet Power & Display** com presets rápidos (`10%`, `25%`, `40%`, `70%`, `100%`), ajuste fino `-10%`/`+10%`, leitura de fonte de energia, tensão e temperatura.
+
 ## [0.7.0] — 2026-12-05 (Visual Evolution & Correções Multimídia)
 
 ### Correções Multimídia e Relógio (Root Causes Diagnosticados ao Vivo)

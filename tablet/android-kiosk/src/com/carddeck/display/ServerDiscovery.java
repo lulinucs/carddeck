@@ -32,12 +32,27 @@ public final class ServerDiscovery {
     private static final String KEY_LAST_URL = "last_server_url";
     private static final String KEY_LAST_HOST = "last_server_host";
     private static final String KEY_AUTH_TOKEN = "provisioned_auth_token";
+    private static final String KEY_BRIGHTNESS = "saved_brightness_pct";
 
     public static final int DEFAULT_HTTP_PORT = 47321;
     public static final int DISCOVERY_UDP_PORT = 47322;
     private static final String DISCOVERY_MAGIC = "CARDDECK_DISCOVER_V1";
 
     private ServerDiscovery() {}
+
+    public static int getSavedBrightness(Context ctx) {
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        int val = prefs.getInt(KEY_BRIGHTNESS, 40);
+        if (val < 5) return 5;
+        if (val > 100) return 100;
+        return val;
+    }
+
+    public static void saveBrightness(Context ctx, int pct) {
+        int clamped = Math.max(5, Math.min(100, pct));
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().putInt(KEY_BRIGHTNESS, clamped).commit();
+    }
 
     public static String getSavedToken(Context ctx) {
         SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);

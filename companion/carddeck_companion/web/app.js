@@ -66,6 +66,8 @@
   var currentTheme = "dark";
   var currentAccent = "amber";
   var volStep = 5;
+  var tabletBrightness = 40;
+  var lastSleepDim = false;
 
   var textCache = {};
   var classCache = {};
@@ -763,6 +765,82 @@
     }
   }
 
+  // ================= TABLET BATTERY & PHYSICAL BACKLIGHT BRIDGE =================
+  function hasDevicePowerBridge() {
+    return !!(window.CardDeckDevice && typeof window.CardDeckDevice.getPowerStatus === "function");
+  }
+
+  function applyTabletSleepDim(isDimmed) {
+    if (!hasDevicePowerBridge() || typeof window.CardDeckDevice.setSleepDim !== "function") return;
+    if (lastSleepDim === isDimmed) return;
+    lastSleepDim = isDimmed;
+    try {
+      window.CardDeckDevice.setSleepDim(!!isDimmed);
+    } catch (e) {}
+  }
+
+  function setTabletBrightness(pct) {
+    var clamped = pct < 5 ? 5 : (pct > 100 ? 100 : Math.round(pct));
+    tabletBrightness = clamped;
+    if (hasDevicePowerBridge() && typeof window.CardDeckDevice.setBrightness === "function") {
+      try {
+        tabletBrightness = window.CardDeckDevice.setBrightness(clamped);
+      } catch (e) {}
+    }
+    pollTabletPower();
+    showToast("Brightness " + tabletBrightness + "%", false);
+  }
+
+  function pollTabletPower() {
+    if (!hasDevicePowerBridge()) {
+      setHidden("btn-power", true);
+      return;
+    }
+    var p = null;
+    try {
+      p = JSON.parse(window.CardDeckDevice.getPowerStatus());
+    } catch (e) {
+      return;
+    }
+    if (!p) return;
+
+    setHidden("btn-power", false);
+    var lvl = typeof p.level === "number" ? p.level : -1;
+    var chg = !!p.charging;
+    var src = p.source || "BAT";
+    var bri = typeof p.brightness === "number" ? p.brightness : tabletBrightness;
+    tabletBrightness = bri;
+
+    var chgMark = chg ? "\u26a1" : "";
+    var batLabel = (lvl >= 0 ? (lvl + "%") : "--%") + (chgMark ? (" " + chgMark) : "");
+    setText("bat-txt", batLabel);
+    setText("bri-txt", "\u2600 " + bri + "%");
+
+    var fillEl = byId("bat-fill");
+    if (fillEl && lvl >= 0) {
+      fillEl.style.width = Math.max(4, Math.min(100, lvl)) + "%";
+      fillEl.className = (lvl <= 15) ? "bat-fill bat-fill-crit"
+        : ((lvl <= 30 || (src === "USB" && lvl < 50)) ? "bat-fill bat-fill-warn" : "bat-fill");
+    }
+
+    var pillCls = "pill-btn pill-power";
+    if (lvl >= 0 && lvl <= 15 && src !== "AC") {
+      pillCls = "pill-btn pill-power pill-power-crit";
+    } else if (lvl >= 0 && (lvl <= 30 || (src === "USB" && lvl < 50))) {
+      pillCls = "pill-btn pill-power pill-power-warn";
+    }
+    setClass("btn-power", pillCls);
+
+    // Update Power & Brightness modal fields
+    var srcLabel = (src === "AC") ? "AC Fast Charger" : (src === "USB" ? "USB Port (Slow)" : "On Battery");
+    setText("pwr-bat-hero", (lvl >= 0 ? (lvl + "%") : "--%") + " \u00b7 " + srcLabel);
+    var mvTxt = (p.mv && p.mv > 0) ? ((p.mv / 1000.0).toFixed(2) + " V") : "--";
+    var tmpTxt = (typeof p.temp_c === "number" && p.temp_c > 0) ? (p.temp_c.toFixed(1) + "\u00b0C") : "--";
+    setText("pwr-bat-meta", "Voltage: " + mvTxt + "  \u00b7  Temp: " + tmpTxt);
+    setText("pwr-bri-val", bri + "%");
+    setBar("pwr-bri-fill", bri, "bar-accent");
+  }
+
   // ================= MAIN STATE & TELEMETRY RENDERERS =================
   function setArtworkRev(artRev) {
     if (artRev === lastArtworkRev) return;
@@ -804,6 +882,7 @@
 
     applyAppearance(disp.theme || currentTheme, disp.accent || currentAccent);
     setHidden("overlay-blackout", !disp.blackout);
+    applyTabletSleepDim(!!disp.blackout);
 
     // Mouse Bridge status pill in header
     if (mb.enabled && mb.connected) {
@@ -1152,6 +1231,7 @@
     });
     bindTap(byId("btn-blackout"), function () {
       setHidden("overlay-blackout", false);
+      applyTabletSleepDim(true);
       postCommand({ action: "display_cmd", cmd: "set_blackout", value: "true" }, null, null);
     });
     bindTap(byId("btn-refresh"), function () {
@@ -1164,9 +1244,24 @@
 
     bindTap(byId("overlay-blackout"), function () {
       setHidden("overlay-blackout", true);
+      applyTabletSleepDim(false);
       if (latestState && latestState.display) latestState.display.blackout = false;
       postCommand({ action: "display_cmd", cmd: "set_blackout", value: "false" }, null, null);
     });
+
+    // Tablet Power & Backlight Brightness modal
+    bindTap(byId("btn-power"), function () {
+      pollTabletPower();
+      setHidden("modal-power", false);
+    });
+    bindTap(byId("btn-pwr-close"), function () { setHidden("modal-power", true); });
+    bindTap(byId("btn-bri-10"), function () { setTabletBrightness(10); });
+    bindTap(byId("btn-bri-25"), function () { setTabletBrightness(25); });
+    bindTap(byId("btn-bri-40"), function () { setTabletBrightness(40); });
+    bindTap(byId("btn-bri-70"), function () { setTabletBrightness(70); });
+    bindTap(byId("btn-bri-100"), function () { setTabletBrightness(100); });
+    bindTap(byId("btn-bri-dn"), function () { setTabletBrightness(tabletBrightness - 10); });
+    bindTap(byId("btn-bri-up"), function () { setTabletBrightness(tabletBrightness + 10); });
 
     // Overview inline Media & Volume controls (stopPropagation prevents opening detail view)
     bindTap(byId("ov-btn-prev"), function () { postCommand({ action: "media_prev" }, "Previous", null); });
@@ -1269,11 +1364,13 @@
 
   wireControls();
   renderClock();
+  pollTabletPower();
   window.setInterval(function () {
     renderClock();
     renderTimelineTick();
     checkStale();
   }, 1000);
+  window.setInterval(pollTabletPower, 10000);
 
   pollStatic();
   pollState();

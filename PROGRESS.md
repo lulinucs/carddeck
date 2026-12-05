@@ -1,8 +1,12 @@
 # CardDeck — Progresso, Decisões Técnicas e Matriz de Validação
 
-## Estado Atual — Visual Evolution & Correções Multimídia (`v0.7.0`)
+## Estado Atual — Visual Evolution, Multimídia e Gestão de Energia do Tablet (`v0.7.1`)
 
-- **Versões baseline preservadas:** tags Git `v0.5.0`, `v0.6.0` e `v0.6.1`.
+- **Versões baseline preservadas:** tags Git `v0.5.0`, `v0.6.0`, `v0.6.1` e `v0.7.0`.
+- **Controle de brilho real e medidor de bateria do tablet (`v0.7.1`, validado ao vivo no GT-1440):**
+  - APK quiosque `v0.7.1` (`28,4 KB`, **`31,9 MB` RAM PSS**) com `ACTION_BATTERY_CHANGED` (`level`, `AC`/`USB`/`BAT`, `mV`, `°C`), controle físico do backlight via `WindowManager.LayoutParams.screenBrightness` (`5..100%`, persistido em `SharedPreferences`, padrão `40%`) e redução física do backlight para `1%` (`0.01f`) durante `Sleep`.
+  - Novo pill de bateria/brilho no header (`#btn-power`) e modal **Tablet Power & Display** (`10%`/`25%`/`40%`/`70%`/`100%`, `-10%`/`+10%`, fonte, mV, °C).
+  - Provisionamento ADB (`tablet/provision_tablet.ps1`) reduzido para brilho inicial `90/255` (~35%) para melhorar balanço energético em carga contínua.
 - **Correções multimídia e relógio validadas ao vivo:**
   - **Capas Spotify/SMTC:** limite aumentado `256 KB → 4 MB`, retry na troca de faixa, loop WinRT em thread MTA dedicada e transcodificação única via `Pillow` (`648 KB PNG → ~21,4 KB JPEG 280×280`, 30× menor) + fallback SVG elegante.
   - **Timeline real + seek:** cálculo `position + (now_utc - last_updated_time) * rate` em `PLAY`, congelamento em `PAUSE`, interpolação suave local (`1 s`) e click-to-seek (`media_seek`) quando `is_playback_position_enabled = True`.

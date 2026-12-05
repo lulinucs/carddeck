@@ -2,7 +2,7 @@
 # Configures Android 4.2+ tablet as a dedicated interactive CardDeck Remote Control kiosk,
 # installs CardDeckDisplay.apk, and securely provisions the local LAN control token over USB ADB.
 param(
-    [int]$Brightness = 165,
+    [int]$Brightness = 90,
     [string]$ServerUrl = "",
     [switch]$Rebuild,
     [switch]$SkipApkInstall

@@ -20,6 +20,11 @@
       <span id="header-toast" class="header-toast hidden"></span>
     </div>
     <div class="tb-right">
+      <button id="btn-power" type="button" class="pill-btn pill-power hidden">
+        <span id="bat-ico" class="bat-ico"><span id="bat-fill" class="bat-fill"></span></span>
+        <span id="bat-txt" class="mono">--%</span>
+        <span id="bri-txt" class="bri-tag mono">40%</span>
+      </button>
       <span id="clock-wrap" class="clock-wrap">
         <span id="clock-time" class="clock-time">--:--</span>
         <span id="clock-date" class="clock-date">---</span>
@@ -357,6 +362,40 @@
           <button id="btn-mac-next" type="button" class="btn-ctl pager-btn pager-r">Next Page &rarr;</button>
           <div class="clearfix"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLET POWER & BACKLIGHT BRIGHTNESS MODAL -->
+  <div id="modal-power" class="overlay hidden">
+    <div class="modal-card modal-power-card">
+      <div class="modal-kicker">TABLET POWER &amp; DISPLAY</div>
+      <div id="pwr-bat-hero" class="modal-title mono">--% &middot; BAT</div>
+      <div id="pwr-bat-meta" class="modal-sub mono">Voltage: -- &middot; Temp: --</div>
+
+      <div class="pwr-bri-hdr">
+        <span class="card-kicker">BACKLIGHT BRIGHTNESS</span>
+        <span id="pwr-bri-val" class="pwr-bri-val mono">40%</span>
+        <div class="clearfix"></div>
+      </div>
+      <div class="bar-track bar-track-lg pwr-bri-bar">
+        <div id="pwr-bri-fill" class="bar-fill bar-accent"></div>
+      </div>
+
+      <div class="pwr-presets">
+        <button id="btn-bri-10" type="button" class="btn-ctl pwr-pbtn">10%</button>
+        <button id="btn-bri-25" type="button" class="btn-ctl pwr-pbtn">25%</button>
+        <button id="btn-bri-40" type="button" class="btn-ctl pwr-pbtn">40%</button>
+        <button id="btn-bri-70" type="button" class="btn-ctl pwr-pbtn">70%</button>
+        <button id="btn-bri-100" type="button" class="btn-ctl pwr-pbtn pwr-pbtn-last">100%</button>
+        <div class="clearfix"></div>
+      </div>
+
+      <div class="pwr-step-row">
+        <button id="btn-bri-dn" type="button" class="btn-ctl pwr-sbtn">&minus;10%</button>
+        <button id="btn-bri-up" type="button" class="btn-ctl pwr-sbtn">+10%</button>
+        <button id="btn-pwr-close" type="button" class="btn-ctl btn-accent pwr-sbtn pwr-pbtn-last">Done</button>
+        <div class="clearfix"></div>
       </div>
     </div>
   </div>

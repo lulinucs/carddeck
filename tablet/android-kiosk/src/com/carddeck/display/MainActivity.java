@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.ConnectivityManager;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -21,6 +22,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -64,6 +66,22 @@ public class MainActivity extends Activity {
     private volatile String allowedHost = null;
     private Thread watchdogThread = null;
 
+    // Real tablet battery & window backlight state (zero extra permissions)
+    private volatile int batteryLevel = -1;
+    private volatile boolean batteryCharging = false;
+    private volatile String powerSource = "BAT";
+    private volatile int batteryMv = 0;
+    private volatile int batteryTempTenths = 0;
+    private volatile int brightnessPct = 40;
+    private volatile boolean sleepDimmed = false;
+
+    private final BroadcastReceiver batteryReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            updateBatteryFromIntent(intent);
+        }
+    };
+
     private final BroadcastReceiver netReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -94,6 +112,9 @@ public class MainActivity extends Activity {
         );
 
         buildUi();
+        brightnessPct = ServerDiscovery.getSavedBrightness(this);
+        applyWindowBrightness(brightnessPct, false);
+        updateBatteryFromIntent(registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
         applyFullscreenFlags();
 
         // Optional private-LAN hint & provisioned auth token passed via ADB intent extras
@@ -157,6 +178,9 @@ public class MainActivity extends Activity {
         try {
             CookieManager.getInstance().setAcceptCookie(true);
         } catch (Exception ignored) {}
+
+        // Strictly scoped local device power/brightness bridge (API 17+ @JavascriptInterface)
+        webView.addJavascriptInterface(new DevicePowerBridge(), "CardDeckDevice");
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -289,7 +313,10 @@ public class MainActivity extends Activity {
         uiHandler.postDelayed(keepSystemUiHidden, 1500);
         try {
             registerReceiver(netReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+            Intent batSticky = registerReceiver(batteryReceiver, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            updateBatteryFromIntent(batSticky);
         } catch (Exception ignored) {}
+        applyWindowBrightness(brightnessPct, sleepDimmed);
         startWatchdog();
     }
 
@@ -302,6 +329,9 @@ public class MainActivity extends Activity {
         uiHandler.removeCallbacks(keepSystemUiHidden);
         try {
             unregisterReceiver(netReceiver);
+        } catch (Exception ignored) {}
+        try {
+            unregisterReceiver(batteryReceiver);
         } catch (Exception ignored) {}
         wakeWatchdog();
         super.onPause();
@@ -491,6 +521,78 @@ public class MainActivity extends Activity {
             try {
                 watchdogLock.wait(ms);
             } catch (InterruptedException ignored) {}
+        }
+    }
+
+    private void updateBatteryFromIntent(Intent intent) {
+        if (intent == null) return;
+        int lvl = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        if (lvl >= 0 && scale > 0) {
+            batteryLevel = Math.max(0, Math.min(100, (lvl * 100) / scale));
+        }
+        int status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+        int plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+        batteryCharging = (status == BatteryManager.BATTERY_STATUS_CHARGING
+                || status == BatteryManager.BATTERY_STATUS_FULL
+                || plugged != 0);
+        if (plugged == BatteryManager.BATTERY_PLUGGED_AC) {
+            powerSource = "AC";
+        } else if (plugged == BatteryManager.BATTERY_PLUGGED_USB) {
+            powerSource = "USB";
+        } else {
+            powerSource = "BAT";
+        }
+        batteryMv = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+        batteryTempTenths = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
+    }
+
+    private void applyWindowBrightness(final int pct, final boolean dimmed) {
+        final int clamped = Math.max(5, Math.min(100, pct));
+        uiHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    lp.screenBrightness = dimmed ? 0.01f : (clamped / 100.0f);
+                    getWindow().setAttributes(lp);
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
+    private final class DevicePowerBridge {
+        @JavascriptInterface
+        public String getPowerStatus() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("level", batteryLevel);
+                o.put("charging", batteryCharging);
+                o.put("source", powerSource);
+                o.put("mv", batteryMv);
+                o.put("temp_c", Math.round(batteryTempTenths) / 10.0);
+                o.put("brightness", brightnessPct);
+                o.put("dimmed", sleepDimmed);
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public int setBrightness(int pct) {
+            int clamped = Math.max(5, Math.min(100, pct));
+            brightnessPct = clamped;
+            sleepDimmed = false;
+            ServerDiscovery.saveBrightness(MainActivity.this, clamped);
+            applyWindowBrightness(clamped, false);
+            return clamped;
+        }
+
+        @JavascriptInterface
+        public void setSleepDim(boolean dim) {
+            sleepDimmed = dim;
+            applyWindowBrightness(brightnessPct, dim);
         }
     }
 
