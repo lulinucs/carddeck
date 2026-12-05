@@ -28,6 +28,7 @@ venv/
 *.local.json
 *.local.yaml
 *.local.toml
+config/display_prefs.json
 secrets/
 credentials/
 

@@ -1,107 +1,109 @@
 # CardDeck
 
-Central física **multiplataforma (Windows e Linux / Pop!_OS 24.04)** de controle multimídia, mixer de áudio, macros e monitoramento para **M5Stack Cardputer (ESP32-S3)**, com firmware único agnóstico de SO e interface retrô fósforo-verde/âmbar (240 × 135 px).
+Plataforma **multiplataforma (Windows validado; arquitetura Linux / Pop!_OS 24.04 preparada)** de controle e monitoramento do computador com identidade retrô CRT / LCD industrial.
 
-## Estado Atual — Remote Display (`v0.5.0`) + Fases 1–4 Validadas
+- **Fluxo principal (`v0.6.0`):** `PC ↔ Companion ↔ Tablet Genesis (1280 × 800, Android 4.2.2)` — operação 100% independente, rápida e autônoma, sem depender de Bluetooth nem do Cardputer.
+- **Periférico opcional e independente:** `M5Stack Cardputer (ESP32-S3)` com firmware único agnóstico de SO (`USB HID/CDC` e `BLE HID/GATT`).
 
-- **Fases 1, 2, 3 e 4 validadas fisicamente** (incluindo controle 100% sem fio via **BLE HID + BLE GATT NUS**).
-- **CardDeck Remote Display (`v0.5.0`):** servidor HTTP leve somente leitura (`:47321`) + descoberta automática UDP em LAN (`:47322`) embarcados no mesmo companion, exibindo estado multimídia, mixer, macros, telemetria e standby do Hermes em tablet Android legado (**Genesis GT-1440**, Android `4.2.2` / API 17, `1280×800`), controlado exclusivamente pelo Cardputer (`Fn+O/H/P/I/R`). Veja [docs/REMOTE_DISPLAY.md](docs/REMOTE_DISPLAY.md).
-- **Backup integral de fábrica (8 MB)** salvo localmente e validado por SHA-256 + `esptool verify_flash` (instruções em [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)).
-- **Firmware único independente de SO (`firmware/`):**
-  - Comunicação HID padrão (**USB HID** e **Bluetooth LE HID**) e protocolo bidirecional **NDJSON v1** operando automaticamente sobre **USB CDC** (com cabo) **e BLE GATT criptografado** (100% sem cabo, sem Wi-Fi/IP/DNS) — idêntico entre Windows e Linux ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
-- **Serviço Companion multiplataforma (`companion/`):**
-  - Camada comum + backends por SO com detecção automática ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
-  - **Backend Windows (completo Fases 3+4):** `pycaw` (áudio + mic mute), WinRT `SMTC` (Now Playing), Win32 macros autorizadas em [config/macros.json](config/macros.json) (com hot-reload, zero execução arbitrária) e telemetria real (`psutil` + `nvidia-smi`).
-  - **Backend Linux / Pop!_OS 24.04 (arquitetura pronta — Fase 4B):** detecção de sessão Wayland/X11 e contratos preparados para PipeWire/PulseAudio, MPRIS D-Bus, `psutil`/`lm-sensors`/GPU e macros compatíveis com Wayland/X11.
-- **Seleção explícita de transporte HID (`Fn + T` ou `Fn + B`):**
-  - `USB HID` (padrão) ou `BLE HID` (`CardDeck`, bonding seguro com reconexão automática e remoção via `Fn + X` 2×), sem duplicação de comandos.
-- **Cinco modos navegáveis** (sprite double-buffered 240 × 135, verde fósforo + âmbar):
-  - `1: MEDIA` — controle multimídia HID + volume real + música, artista, app e estado de reprodução ao vivo
-  - `2: MIXER` — mixer interativo ao vivo do volume geral e por aplicativo com mute individual e favoritos fixados (`*`)
-  - `3: MACROS` — **Stream Deck 2×3 multi-página** personalizável em [config/macros.json](config/macros.json) sem recompilar (gatilhos diretos `Q/W/E` e `A/S/D`, troca de páginas `[`/`]`/`Espaço`, confirmação ao vivo)
-  - `4: SYSTEM` — **monitor de sistema ao vivo em 2 subpáginas** (`1/2`: medidores CPU/GPU/RAM/Disco + Temp/Rede/Uptime; `2/2`: Top 4 processos + diagnósticos reais do Cardputer; `A/D/Espaço` alterna)
-  - `5: HERMES` — painel reservado em standby (Fase 5 — sem credenciais ou dados fictícios)
+## Estado Atual — Consolidação `v0.6.0`
 
-## Mapa de Teclas (Fase 4)
+- **Companion permanente em segundo plano (Windows):** serviço silencioso (`pythonw.exe`) na sessão do usuário via Agendador de Tarefas ([companion/manage.ps1](companion/manage.ps1)), com inicialização automática no login, reinicialização automática em falhas, instância única (`CreateMutexW` / `flock`) e logs rotativos (`1 MB × 3`).
+- **Auditoria e otimização de desempenho (antes vs. depois no Windows):**
+  - CPU do companion em execução: **`21,93%` → `0,90%`** (**24,4× menos CPU**).
+  - Coleta de processos: **`1.973 ms` → `11,1 ms`** (`NtQuerySystemInformation` em syscall única — **178× mais rápido**).
+  - Coleta de GPU: **`112,6 ms` → `2,4 ms`** (`nvml.dll` direto, com fallback `nvidia-smi` — **47× mais rápido**).
+  - Telemetria completa: **`1.939 ms` (bloqueante) → `15,9 ms` em thread separada (0 ms de bloqueio)**.
+  - Execução de comando de volume via HTTP (`POST /api/cmd`): **`17,8 ms` no servidor** (**< 20 ms** ponta a ponta).
+- **Remote Display interativo touch-first (`1280 × 800`, Android `4.2.2` / API 17):**
+  - APK quiosque próprio ([tablet/android-kiosk/](tablet/android-kiosk/), **`20,4 KB`**, zero dependências externas, **`30,9 MB` RAM PSS**), descoberta automática UDP `47322`, recuperação offline nativa e autenticação local provisionada via USB ADB (cookie `HttpOnly` + anti-CSRF + rate limit).
+  - **4 telas reais** (Hermes adiado para a próxima sprint):
+    1. **Media Deck:** capa do álbum em cache, progresso, volume master e 6 botões grandes (`PREV`, `PLAY/PAUSE`, `NEXT`, `-5%`, `MUTE`, `+5%`) via WinRT SMTC / Win32 direto.
+    2. **Audio Mixer:** Master + apps paginados (ordem estável, `-5%`, `+5%`, `MUTE`).
+    3. **System Monitor:** CPU, GPU, RAM, Disco, Rede, Temperaturas, Uptime e Top 8 processos em tela cheia.
+    4. **Macros:** grade 2×3 paginada ([config/macros.json](config/macros.json)) com execução direta no companion e confirmação explícita para ações disruptivas (`LOCK PC`).
+  - **Temas `DARK` (CRT) e `LIGHT` (LCD industrial diurno anti-reflexo)** com troca instantânea sem recarregar e persistência em `config/display_prefs.json`, além de blackout por software dispensável com toque simples.
+- **Backup de fábrica do Cardputer (8 MB):** preservado localmente e validado por SHA-256 + `esptool verify_flash` ([docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)).
+
+## Gerenciamento Permanente do Companion
+
+### Windows (validado)
+
+```powershell
+# Instalar no Agendador de Tarefas (sessão silenciosa no login + auto-restart):
+.\companion\manage.ps1 install
+
+# Opcional: instalar com Bluetooth ou Cardputer totalmente desativados:
+.\companion\manage.ps1 install -NoBluetooth
+.\companion\manage.ps1 install -NoCardputer
+
+# Operação diária:
+.\companion\manage.ps1 status
+.\companion\manage.ps1 restart
+.\companion\manage.ps1 stop
+.\companion\manage.ps1 start
+.\companion\manage.ps1 logs -Tail 50
+.\companion\manage.ps1 update      # preserva config/
+.\companion\manage.ps1 firewall    # cria regras LAN-only (LocalSubnet) como Admin
+.\companion\manage.ps1 uninstall
+```
+
+### Linux / Pop!_OS 24.04 (`systemd --user` — arquitetura preparada, ainda não validada em hardware Linux)
+
+```bash
+./companion/linux/manage.sh install
+./companion/linux/manage.sh status
+./companion/linux/manage.sh logs
+./companion/linux/manage.sh update
+```
+
+## Provisionamento do Tablet Genesis GT-1440 via ADB
+
+```powershell
+# Diagnóstico somente leitura:
+.\tablet\inspect_tablet.ps1
+
+# Compilar APK quiosque (minSdk=17, ~20 KB), provisionar token local via USB e iniciar:
+.\tablet\provision_tablet.ps1 -Rebuild
+```
+
+Detalhes de segurança, descoberta UDP, IP dinâmico e benchmarks em [docs/REMOTE_DISPLAY.md](docs/REMOTE_DISPLAY.md).
+
+## Mapa de Teclas do Cardputer (Periférico Opcional — `v0.6.0`)
 
 | Tecla | Função |
 | --- | --- |
-| `1` – `5` | Alterna entre `MEDIA`, `MIXER`, `MACROS`, `SYSTEM` e `HERMES` |
+| `1` – `4` | Alterna entre `MEDIA`, `MIXER`, `MACROS` e `SYSTEM` |
 | `Tab` / `Fn + ,` / `Fn + /` | Próximo / modo anterior |
-| `Q` / `W` | `MEDIA`: volume HID (repetição); `MIXER`: volume do canal; `MACROS`: slots `01`/`02` |
-| `E` / `S` | `MACROS`: slots `03` / `05` |
-| `A` / `D` | `MEDIA`: faixa ant/próx; `MIXER`: seleção; `MACROS`: slots `04`/`06`; `SYSTEM`: subpágina `1/2`↔`2/2` |
-| `;` / `.` (ou `[` / `]`) | `MIXER`: seleção; `MACROS`: página anterior / próxima; `SYSTEM`: alternar subpágina |
-| `Espaço` | `MEDIA`: Play/Pause; `MACROS`: próxima página; `SYSTEM`: alternar subpágina |
-| `M` | Mute / Unmute (em `MEDIA`: geral; em `MIXER`: canal selecionado) |
-| `F` (ou `Enter` no `MIXER`) | Fixar / desfixar aplicativo favorito (`*`) no topo do mixer |
-| `R` | Recarregar / sincronizar estado e macros com o companion |
-| `` ` `` (Esc) / `Fn + \`` / `Del` | Voltar para `MEDIA` |
-| `Fn + T` (ou `Fn + B`) | Alternar transporte HID ativo (`USB` ↔ `BLE`, salvo na NVS) |
-| `Fn + X` (2× em até 4 s) | Remover todos os pareamentos BLE salvos |
-| `Fn + -` / `Fn + =` (ou `Fn + [` / `]`) | Diminuir / aumentar brilho da tela (salvo na NVS) |
-| `Fn + O` / `Fn + H` | Remote Display: alternar `OVERVIEW` ↔ `FOLLOW` / voltar para `OVERVIEW` |
-| `Fn + P` | Remote Display: ligar/desligar tela preta de descanso por software |
-| `Fn + I` / `Fn + R` | Remote Display: alternar detalhes extras / forçar atualização |
-| Botão lateral `G0` | Desperta a tela ou alterna entre `MEDIA` e `SYSTEM` |
-
-## Serviço Companion (Windows)
-
-```powershell
-# Executar em primeiro plano (ver logs):
-.\companion\run.ps1
-
-# Executar discretamente em segundo plano:
-.\companion\run.ps1 -Background
-```
+| `Q` / `W` | `MEDIA`: volume HID; `MIXER`: volume do canal; `MACROS`: slots `01`/`02` |
+| `E` / `S` / `A` / `D` | `MEDIA`: faixas (`A`/`D`); `MIXER`: seleção; `MACROS`: slots `03..06`; `SYSTEM`: subpágina |
+| `Espaço` / `M` / `F` / `R` | Play/Pause, Mute, Fixar favorito (`*`), Sincronizar |
+| `Fn + T` (ou `Fn + B`) | Alternar transporte HID (`USB` ↔ `BLE`, salvo na NVS) |
+| `Fn + X` (2× em 4 s) | Remover pareamentos BLE salvos |
+| `Fn + -` / `Fn + =` | Brilho da tela do Cardputer (salvo na NVS) |
+| `Fn + O` / `Fn + H` | Remote Display: alternar `OVERVIEW` ↔ `FOLLOW` / voltar ao `OVERVIEW` |
+| `Fn + P` / `Fn + L` / `Fn + R` | Remote Display: Blackout por software / alternar tema `DARK`↔`LIGHT` / refresh |
 
 ## Estrutura do Repositório
 
 ```text
 CardDeck/
-├── firmware/                   # Firmware único e agnóstico de SO (PlatformIO / C++ / M5Cardputer)
-│   ├── platformio.ini
-│   └── src/
-│       ├── main.cpp
-│       ├── core/               # Configurações, persistência NVS e estado global
-│       ├── hardware/           # Placa, bateria, energia e scanner/keymap 4x14
-│       ├── comms/              # USB HID + CDC, BLE HID e cliente NDJSON v1
-│       └── ui/                 # Tema retrô, renderizador double-buffered e telas dos 5 modos
-├── companion/                  # Serviço Companion Python multiplataforma
-│   ├── requirements.txt        # Dependências comuns + marcadores por plataforma
-│   ├── run.ps1                 # Lançador Windows (primeiro ou segundo plano)
-│   └── carddeck_companion/
-│       ├── protocol.py         # Protocolo NDJSON v1 (idêntico entre SOs)
-│       ├── serial_link.py      # Autodetecção USB CDC (Windows COMx + Linux /dev/ttyACM*)
-│       ├── service.py          # Loop comum agnóstico de SO
-│       └── backends/
-│           ├── __init__.py     # Detecção automática de plataforma
-│           ├── base.py         # Interfaces comuns + FavoritesStore
-│           ├── windows/        # pycaw + SMTC (+ macros/telemetria na Fase 4)
-│           └── linux/          # Scaffold Pop!_OS 24.04 (PipeWire, MPRIS, Wayland/X11)
-├── config/                     # Favoritos do mixer e configurações locais de macros
-├── docs/                       # ARCHITECTURE.md, PROTOCOL.md e BACKUP_RESTORE.md
-├── tests/                      # Testes unitários do protocolo e backends
-├── backups/                    # Apenas checksums versionados (binários ignorados no Git)
-└── PROGRESS.md                 # Registro de decisões, progresso e próximos passos
+├── companion/                  # Serviço Companion multiplataforma + gerenciadores permanentes
+│   ├── manage.ps1              # Instalação/gerenciamento Windows (Task Scheduler + pythonw.exe)
+│   ├── linux/                  # systemd --user + manage.sh (preparado para Linux)
+│   └── carddeck_companion/     # Serviços, protocolo v1, HTTP autenticado, UI web ES5 e backends
+├── tablet/                     # Scripts ADB e código-fonte do APK quiosque (minSdk=17, 20 KB)
+├── firmware/                   # Firmware único agnóstico de SO para M5Stack Cardputer (v0.6.0)
+├── config/                     # macros.json, favoritos e preferências locais preservadas
+├── docs/                       # ARCHITECTURE.md, PROTOCOL.md, REMOTE_DISPLAY.md, BACKUP_RESTORE.md
+├── tests/                      # 16 testes unitários (protocolo, backends, API HTTP, auth, lock)
+├── CHANGELOG.md                # Histórico de versões e releases
+└── PROGRESS.md                 # Decisões técnicas, benchmarks e matriz de validação
 ```
-
-## Compilação e Gravação
-
-```powershell
-cd firmware
-& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run
-& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -t upload
-```
-
-> **Nota sobre regravação com USB HID ativo:** O firmware mantém o canal USB CDC habilitado (`ARDUINO_USB_CDC_ON_BOOT=1`). Caso o reset automático via porta serial não entre no bootloader, segure `G0` (BOOT), pressione `RST` e solte `G0` antes de executar o upload. Veja também [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md).
 
 ## Roadmap
 
-- **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
-- **Fase 2 — Wireless (BLE HID):** concluída e validada fisicamente.
-- **Fase 3 — Audio Mixer & Companion + Arquitetura Multiplataforma:** concluída e validada fisicamente.
-- **Fase 4 — Macros, System Monitor e Companion 100% BLE:** concluída e validada sem cabo (ajuste fino de alguns atalhos de macros registrado no backlog).
-- **Fase 4.5 — CardDeck Remote Display (`v0.5.0`):** servidor HTTP LAN-only embarcado + descoberta UDP + interface ES5 retrô + controle pelo Cardputer + provisionamento do tablet Genesis GT-1440 via ADB.
-- **Fase 4B — Backend Linux (Pop!_OS 24.04 / Wayland & X11):** implementação completa de `backends/linux/` (PipeWire/PulseAudio, MPRIS D-Bus, `psutil` + `lm-sensors` + GPU e macros respeitando Wayland/X11), mantendo o mesmo protocolo v1 e firmware único.
-- **Fase 5 — Hermes:** integração com painel de agentes, cotas e notificações.
+- **Fases 1–4 (`v0.1.0`–`v0.4.0`):** CardDeck Core, BLE HID, Audio Mixer, Macros, System Monitor e BLE GATT — concluídas.
+- **Fase 4.5 (`v0.5.0`):** Remote Display passivo + APK quiosque Android 4.2.2 — concluída (`tag v0.5.0`).
+- **Consolidação (`v0.6.0`):** Auditoria de desempenho (**24× menos CPU**, **< 20 ms** em comandos), independência total do Cardputer, Remote Display interativo touch-first (`DARK`/`LIGHT`), autenticação local, remoção temporária do Hermes e serviço permanente — **concluída**.
+- **Próxima etapa — Fase 5 (Hermes):** integração real do painel de agentes, cotas e notificações.
+- **Fase Linux (Pop!_OS 24.04):** implementação completa e validação real em hardware Linux (`PipeWire`, `MPRIS`, `systemd --user`).

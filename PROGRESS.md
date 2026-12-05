@@ -1,47 +1,46 @@
-# CardDeck — Progresso e Decisões Técnicas
+# CardDeck — Progresso, Decisões Técnicas e Matriz de Validação
 
-## Estado Atual
+## Estado Atual — Consolidação `v0.6.0`
 
-- **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
-- **Fase 2 — Wireless (BLE HID):** concluída e validada fisicamente.
-- **Fase 3 — Audio Mixer & Companion + Arquitetura Multiplataforma:** concluída e validada fisicamente.
-- **Fase 4 — Macros, System Monitor e Companion 100% BLE (`v0.4.0`):** concluída e validada fisicamente sem cabo (BLE HID + BLE GATT NUS). Ajuste fino de alguns atalhos de macro (`Alt+Tab`, `Desk </>`, atalho de screenshot) mantido no backlog por solicitação do usuário.
-- **Fase 4.5 — CardDeck Remote Display (`v0.5.0`):**
-  - Servidor HTTP LAN-only somente leitura (`:47321`) + respondedor de descoberta UDP (`:47322`) embarcados diretamente no `carddeck-companion` (`remote_display.py`), consumindo o mesmo estado compartilhado sem coleta duplicada.
-  - Interface web retrô CRT (`web/index.html`, `style.css`, `app.js`) 100% ES5 (`XMLHttpRequest`, zero Flexbox/Grid/CSS vars/fontes externas), modos `OVERVIEW` e `FOLLOW`, tela preta de descanso por software (`Fn+P`), detecção de dados desatualizados, backoff progressivo e recuperação automática.
-  - Firmware `v0.5.0` gravado e conectado no M5Cardputer (`COM5`, `RAM: 22,2%`, `Flash: 36,8%`) com atalhos `Fn+O/H/P/I/R` e envio automático de tela (`mode`).
-  - Tablet **Genesis GT-1440** provisionado via ADB: **Android 4.2.2 (API 17)**, `armeabi-v7a`, `1280×800`, `758 MB` RAM, Wi-Fi `192.168.0.57`.
-  - **APK quiosque mínimo próprio (`tablet/android-kiosk/`, 20,4 KB, `minSdk=17`, zero dependências externas)** compilado localmente, assinado (v1+v2), instalado via ADB e validado ao vivo (`31,9 MB` RAM PSS total, tela cheia real sem barras, descoberta automática UDP `47322`, recuperação offline antes do boot e redescoberta após mudança de IP).
-- **Hardware confirmado:** `M5Cardputer` original (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash GigaDevice QIO, MAC `c0:4e:30:11:83:18`).
-- **Backup de fábrica:** `backups/cardputer_factory_8mb.bin` (8.388.608 bytes, não versionado), verificado via SHA-256 e `esptool.py verify_flash`. Guia em `docs/BACKUP_RESTORE.md`.
+- **Versão baseline preservada:** tag Git `v0.5.0` (`5ba2297`).
+- **Mudança de paradigma concluída:** `PC ↔ Companion ↔ Tablet Genesis` opera como plataforma principal independente; o M5Stack Cardputer (`v0.6.0` compilado sem Hermes e com `Fn+L`) segue suportado como periférico opcional.
+- **Auditoria de desempenho e otimizações validadas:**
+  - CPU do companion caiu de **`21,93%`** (`87,7%` de 1 núcleo) para **`0,90%`** (`3,6%` de 1 núcleo) — **24,4× menos CPU**.
+  - Coleta de processos caiu de **`1.973,2 ms`** para **`11,1 ms`** (`NtQuerySystemInformation`).
+  - Coleta de GPU caiu de **`112,6 ms`** para **`2,4 ms`** (`nvml.dll` direto, com fallback `nvidia-smi`).
+  - Comandos de volume via `POST /api/cmd` executam em **`17,8 ms`** no servidor (thread de telemetria e mídia 100% desacopladas).
+- **Remote Display interativo touch-first (`1280 × 800`, Android 4.2.2):**
+  - Overview 2×2 sem Hermes (`Media Deck`, `System Monitor`, `Audio Mixer`, `Macros`), 4 visões detalhadas em tela cheia com botão grande `< OVERVIEW`, temas `DARK` (CRT) e `LIGHT` (LCD diurno) persistentes, blackout dispensável por toque e autenticação local via USB ADB (`HttpOnly` cookie + anti-CSRF + rate limit).
+  - APK quiosque próprio (`20,4 KB`, `minSdk=17`, zero deps) instalado e rodando no Genesis GT-1440 consumindo **`30,9 MB` RAM PSS**.
+- **Instalação permanente Windows + arquitetura Linux:**
+  - Serviço permanente instalado no Agendador de Tarefas (`CardDeckCompanion`, `pythonw.exe` silencioso no login, auto-restart em falhas, instância única e logs rotativos em `%LOCALAPPDATA%\CardDeck\logs\companion.log`) via [companion/manage.ps1](companion/manage.ps1).
+  - Unidade `systemd --user` e [companion/linux/manage.sh](companion/linux/manage.sh) preparados para Pop!_OS 24.04 (não validados em hardware Linux).
 
-## Decisões Técnicas Registradas
+## Matriz de Validação (Testes Automatizados vs. Hardware Real vs. Pendentes)
 
-1. **Firmware único agnóstico de SO (`firmware/`):**
-   - `espressif32 @ 7.1.3`, `M5Cardputer @ 1.1.1`, `M5Unified @ 0.3.1`, `M5GFX @ 0.3.1`, `IRremote @ 5.0.0`, `ArduinoJson @ 7.3.1`.
-   - Zero lógica específica de SO; mesma imagem opera em Windows e Linux via HID padrão e NDJSON v1.
-2. **BLE GATT Companion 100% sem cabo (`ble_link.py` + `ble_hid.cpp`):**
-   - NUS criptografado (`6E400001-...`) no mesmo servidor BLE do HID; conexão direta por `BLEDevice` com `use_cached_services=True` no Windows WinRT.
-3. **Remote Display embarcado e seguro (`remote_display.py`, `docs/REMOTE_DISPLAY.md`):**
-   - Acesso restrito a IPs privados/loopback (`403` fora da LAN), apenas `GET`/`HEAD` (`405` para outros métodos), zero comandos remotos via HTTP e zero credenciais.
-   - Descoberta ativa via UDP LAN (`47322`, `CARDDECK_DISCOVER_V1`) porque Android `4.2.2` não resolve mDNS `.local` de forma confiável no navegador/WebView.
-   - Tela preta (`Fn+P`) é explicitamente implementada por software (overlay `#000000`), sem prometer controle de backlight/energia do hardware nem expor ADB em rede.
+### Testes Automatizados (16/16 passando — `unittest`)
+- [x] Protocolo NDJSON v1 (`test_protocol.py` — 5/5 OK).
+- [x] Arquitetura de backends Windows/Linux e rejeição de macros não autorizadas (`test_backends.py` — 4/4 OK).
+- [x] API HTTP autenticada, anti-CSRF (`403`), cross-origin (`403`), não autenticado (`401`), cookie `HttpOnly`, ausência de Hermes, persistência de tema, confirmação obrigatória de macros disruptivas, controles OS sem Cardputer e trava de instância única (`test_remote_display.py` — 7/7 OK).
 
-## Testes Realizados
+### Testes Validados no Hardware Real (PC Windows + Genesis GT-1440 + Cardputer)
+- [x] **Cenários 1, 2 e 3 (Independência):** companion iniciado com `--no-cardputer --no-ble`, servindo volume, mídia e estado ao vivo sem Bluetooth e sem Cardputer.
+- [x] **Cenários 4 e 6 (Volume & Audio Mixer no tablet):** toques reais no GT-1440 ajustaram volume e mute do Firefox (`100% → 95% → MUTE → UNMUTE`) com autenticação `HttpOnly` e feedback instantâneo; latência E2E medida de `17,8 ms`.
+- [x] **Cenários 5, 7 e 8 (Mídia, Macros e System Monitor sem Cardputer):** endpoints SMTC (`play_pause`/`next`/`prev`), macros diretas no SO e telemetria desacoplada validados.
+- [x] **Cenários 9, 10, 11 e 12 (Cardputer conectado/desconectado e sincronização):** serviço permanente conectou automaticamente ao Cardputer BLE GATT (`C0:4E:30:11:83:19`) em paralelo ao tablet e sincronizou alterações de estado.
+- [x] **Cenários 14 e 15 (Queda/retorno do companion e mudança de IP):** validados ao vivo no GT-1440 (overlay `STALE`/nativo + redescoberta automática UDP `47322` abandonando IP antigo `192.168.0.250` → `192.168.0.27`).
+- [x] **Instância única e serviço permanente Windows:** `CardDeckCompanion` rodando silenciosamente em `pythonw.exe` via Agendador de Tarefas; segunda instância encerrada automaticamente com código `0`.
+- [x] **Compilação limpa do firmware `v0.6.0` (sem Hermes + `Fn+L`):** `RAM: 22,2%`, `Flash: 36,8%` (pronto para gravar quando o Cardputer for plugado via USB).
 
-- [x] Backup 8 MB + `esptool verify_flash` (`verify OK`).
-- [x] Fases 1, 2, 3 e 4 (incluindo 100% BLE sem cabo) validadas fisicamente no hardware.
-- [x] 12/12 testes unitários passando (`test_protocol.py`, `test_backends.py`, `test_remote_display.py`).
-- [x] Compilação e gravação limpa `v0.5.0` (`RAM: 22,2%`, `Flash: 36,8%`, hash verificado) + handshake ao vivo `fw=0.5.0`.
-- [x] Endpoints HTTP (`:47321`) e descoberta UDP (`:47322`) validados ao vivo.
-- [x] Diagnóstico real do tablet Genesis GT-1440 via ADB (`Android 4.2.2 / API 17`, `1280×800`, Wi-Fi na mesma LAN).
-- [x] Provisionamento via ADB (`tablet/provision_tablet.ps1`) + APK quiosque próprio (`CardDeckDisplay.apk`, 20,4 KB, 31,9 MB RAM PSS).
-- [x] Testes reais no GT-1440: boot com servidor offline + IP antigo (`192.168.0.250`) → descoberta UDP automática (`192.168.0.27:47321`) → recuperação live sem toque; parada e reinício do companion com overlay offline + retorno automático.
-- [ ] Validação física com o usuário: controle ao vivo pelo Cardputer (`Fn+O/H/P/I/R`, `1..5`), definição one-time como *Home Launcher* padrão (para auto-start imediato no reboot) e teste de queda/retorno do Wi-Fi.
+### Pendentes de Validação em Uso Real pelo Usuário
+- [ ] **Cenário 13 (Falha Bluetooth em execução prolongada):** validar desligando o rádio Bluetooth do PC durante uso contínuo do tablet.
+- [ ] **Cenário 16 (Reinicialização completa do tablet e do PC + login + suspensão):** validar boot completo do PC (Agendador de Tarefas no login), retorno de suspensão e boot do GT-1440 com `CardDeck Display` selecionado como *Home Launcher* (`Sempre`).
+- [ ] **Cenário 17 e 18 (Persistência do tema após reboot completo e uso prolongado por horas).**
+- [ ] **Gravação do firmware `v0.6.0` no Cardputer** (quando conectar o cabo USB, rodar `pio run -t upload --upload-port COM5` para remover a aba Hermes também no Cardputer e habilitar `Fn+L`).
+- [ ] **Validação real em Linux (Pop!_OS 24.04):** backend `backends/linux/` + `systemd --user` ainda não testados em hardware Linux.
 
 ## Próximos Passos
 
-1. Finalizar provisionamento do **Genesis GT-1440** via ADB (orientação, tela ligada carregando, modo quiosque autônomo / recuperação) e validar todos os testes de resiliência do Remote Display.
-2. Reconfigurar atalhos de macro pendentes (`Alt+Tab`, `Desk </>`, screenshot) no backlog do usuário.
-3. **Fase 4B — Backend Linux (Pop!_OS 24.04):** implementar `backends/linux/` (PipeWire/PulseAudio, MPRIS D-Bus, `psutil` + `lm-sensors` + GPU, macros compatíveis com Wayland/COSMIC e X11).
-4. **Fase 5 — Hermes:** evolução da integração futura do agente pessoal (somente após validação completa do Remote Display).
+1. Validação em uso diário do tablet Genesis GT-1440 e do serviço permanente no Windows (incluindo reinicialização/suspensão).
+2. **Próxima Sprint — Fase 5 (Hermes):** integração real do painel de agentes, cotas e notificações.
+3. **Fase Linux (Pop!_OS 24.04):** implementação completa e validação real em hardware Linux.

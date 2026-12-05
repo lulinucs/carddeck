@@ -1,0 +1,19 @@
+# CardDeck Companion — Linux systemd --user service unit (Pop!_OS 24.04 / Wayland & X11)
+# Prepared cross-platform architecture (NOT yet validated on physical Linux hardware).
+# Install with: ./companion/linux/manage.sh install
+
+[Unit]
+Description=CardDeck Companion Service (LAN Remote Display + optional Cardputer)
+After=graphical-session.target pipewire.service pulseaudio.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Dev/CardDeck/companion
+ExecStart=%h/Dev/CardDeck/companion/.venv/bin/python -m carddeck_companion
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
