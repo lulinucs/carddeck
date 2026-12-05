@@ -1,0 +1,416 @@
+package com.carddeck.display;
+
+import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.net.ConnectivityManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+/**
+ * Minimal read-only CardDeck Remote Display kiosk activity for legacy Android (API 17+).
+ * Acts as dedicated Home Launcher, UDP LAN server discoverer, watchdog, and passive WebView host.
+ */
+public class MainActivity extends Activity {
+    private static final String TAG = "CardDeckDisplay";
+
+    private static final int BG_COLOR = Color.parseColor("#050806");
+    private static final int GREEN = Color.parseColor("#38ff80");
+    private static final int GREEN_DIM = Color.parseColor("#1cb256");
+    private static final int AMBER = Color.parseColor("#ffb81c");
+
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final Object watchdogLock = new Object();
+
+    private WebView webView;
+    private LinearLayout statusOverlay;
+    private TextView statusTitle;
+    private TextView statusDetail;
+    private TextView statusMeta;
+
+    private volatile boolean running = false;
+    private volatile boolean pageLoaded = false;
+    private volatile boolean pageError = false;
+    private volatile String currentUrl = null;
+    private volatile String allowedHost = null;
+    private Thread watchdogThread = null;
+
+    private final BroadcastReceiver netReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            wakeWatchdog();
+        }
+    };
+
+    private final Runnable keepSystemUiHidden = new Runnable() {
+        @Override
+        public void run() {
+            applyFullscreenFlags();
+            if (running) {
+                uiHandler.postDelayed(this, 3000);
+            }
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().addFlags(
+                WindowManager.LayoutParams.FLAG_FULLSCREEN
+                        | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                        | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                        | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+        );
+
+        buildUi();
+        applyFullscreenFlags();
+
+        // Optional private-LAN hint passed via ADB intent extra
+        Intent intent = getIntent();
+        if (intent != null) {
+            String hint = intent.getStringExtra("server_url");
+            if (hint != null && hint.startsWith("http://")) {
+                Uri u = Uri.parse(hint);
+                if (ServerDiscovery.isPrivateLanIp(u.getHost())) {
+                    ServerDiscovery.saveUrl(this, hint.replaceAll("/+$", ""), u.getHost());
+                }
+            }
+        }
+    }
+
+    private void buildUi() {
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(BG_COLOR);
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(BG_COLOR);
+        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+        webView.setHorizontalScrollBarEnabled(false);
+        webView.setVerticalScrollBarEnabled(false);
+
+        // Strictly passive, read-only display: consume touch events on WebView.
+        webView.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                applyFullscreenFlags();
+                return true;
+            }
+        });
+
+        WebSettings settings = webView.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        settings.setDomStorageEnabled(false);
+        settings.setDatabaseEnabled(false);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        if (Build.VERSION.SDK_INT >= 16) {
+            settings.setAllowFileAccessFromFileURLs(false);
+            settings.setAllowUniversalAccessFromFileURLs(false);
+        }
+
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url == null) return true;
+                try {
+                    Uri parsed = Uri.parse(url);
+                    String scheme = parsed.getScheme();
+                    String host = parsed.getHost();
+                    if ("http".equals(scheme) && host != null && host.equals(allowedHost)
+                            && ServerDiscovery.isPrivateLanIp(host)) {
+                        return false; // allow only our discovered local LAN server
+                    }
+                } catch (Exception ignored) {}
+                Log.w(TAG, "Blocked external navigation: " + url);
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (!pageError && url != null && allowedHost != null && url.contains(allowedHost)) {
+                    pageLoaded = true;
+                    showOverlay(false, null, null, null);
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
+                Log.w(TAG, "WebView error (" + errorCode + "): " + description);
+                pageError = true;
+                pageLoaded = false;
+                try {
+                    view.stopLoading();
+                    view.loadUrl("about:blank");
+                } catch (Exception ignored) {}
+                showOverlay(true,
+                        "CARDDECK COMPANION OFFLINE",
+                        "RECONNECTING & SCANNING LAN (UDP 47322)...",
+                        "TABLET: " + ServerDiscovery.getLocalWifiIp(MainActivity.this)
+                                + "  |  LAST: " + safeText(ServerDiscovery.getSavedUrl(MainActivity.this)));
+                wakeWatchdog();
+            }
+        });
+
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        // Native dark retro overlay (handles server-offline-before-boot & WebView error recovery)
+        statusOverlay = new LinearLayout(this);
+        statusOverlay.setOrientation(LinearLayout.VERTICAL);
+        statusOverlay.setGravity(Gravity.CENTER);
+        statusOverlay.setBackgroundColor(BG_COLOR);
+        statusOverlay.setPadding(48, 32, 48, 32);
+
+        TextView brand = new TextView(this);
+        brand.setText("CARDDECK REMOTE DISPLAY");
+        brand.setTextColor(GREEN);
+        brand.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        brand.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        brand.setGravity(Gravity.CENTER);
+        statusOverlay.addView(brand);
+
+        statusTitle = new TextView(this);
+        statusTitle.setText("SEARCHING FOR COMPANION SERVER...");
+        statusTitle.setTextColor(AMBER);
+        statusTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        statusTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        statusTitle.setGravity(Gravity.CENTER);
+        statusTitle.setPadding(0, 22, 0, 12);
+        statusOverlay.addView(statusTitle);
+
+        statusDetail = new TextView(this);
+        statusDetail.setText("UDP LAN DISCOVERY (PORT 47322) — READ-ONLY TERMINAL");
+        statusDetail.setTextColor(GREEN_DIM);
+        statusDetail.setTypeface(Typeface.MONOSPACE);
+        statusDetail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        statusDetail.setGravity(Gravity.CENTER);
+        statusOverlay.addView(statusDetail);
+
+        statusMeta = new TextView(this);
+        statusMeta.setText("TABLET: " + ServerDiscovery.getLocalWifiIp(this));
+        statusMeta.setTextColor(GREEN_DIM);
+        statusMeta.setTypeface(Typeface.MONOSPACE);
+        statusMeta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        statusMeta.setGravity(Gravity.CENTER);
+        statusMeta.setPadding(0, 24, 0, 0);
+        statusOverlay.addView(statusMeta);
+
+        root.addView(statusOverlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        setContentView(root);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        running = true;
+        applyFullscreenFlags();
+        uiHandler.removeCallbacks(keepSystemUiHidden);
+        uiHandler.postDelayed(keepSystemUiHidden, 1500);
+        try {
+            registerReceiver(netReceiver, new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION));
+        } catch (Exception ignored) {}
+        startWatchdog();
+    }
+
+    @Override
+    protected void onPause() {
+        running = false;
+        uiHandler.removeCallbacks(keepSystemUiHidden);
+        try {
+            unregisterReceiver(netReceiver);
+        } catch (Exception ignored) {}
+        wakeWatchdog();
+        super.onPause();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            applyFullscreenFlags();
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        // Kiosk mode: ignore back button
+        applyFullscreenFlags();
+    }
+
+    private void applyFullscreenFlags() {
+        try {
+            View decor = getWindow().getDecorView();
+            int flags = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LOW_PROFILE
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
+            if (Build.VERSION.SDK_INT >= 19) {
+                flags |= 0x00001000; // SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            }
+            decor.setSystemUiVisibility(flags);
+        } catch (Exception ignored) {}
+    }
+
+    private void showOverlay(final boolean visible, final String title, final String detail, final String meta) {
+        uiHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                if (title != null) statusTitle.setText(title);
+                if (detail != null) statusDetail.setText(detail);
+                if (meta != null) statusMeta.setText(meta);
+                statusOverlay.setVisibility(visible ? View.VISIBLE : View.GONE);
+            }
+        });
+    }
+
+    private void loadServerUrl(final String baseUrl) {
+        try {
+            Uri parsed = Uri.parse(baseUrl);
+            allowedHost = parsed.getHost();
+        } catch (Exception e) {
+            return;
+        }
+        currentUrl = baseUrl;
+        pageError = false;
+        pageLoaded = false;
+        uiHandler.post(new Runnable() {
+            @Override
+            public void run() {
+                statusTitle.setText("CONNECTING TO " + baseUrl);
+                statusDetail.setText("LOADING CARDDECK DASHBOARD...");
+                webView.stopLoading();
+                webView.loadUrl(baseUrl + "/");
+            }
+        });
+    }
+
+    private void wakeWatchdog() {
+        synchronized (watchdogLock) {
+            watchdogLock.notifyAll();
+        }
+    }
+
+    private void startWatchdog() {
+        if (watchdogThread != null && watchdogThread.isAlive()) {
+            wakeWatchdog();
+            return;
+        }
+        watchdogThread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                runWatchdogLoop();
+            }
+        }, "CardDeckWatchdog");
+        watchdogThread.setDaemon(true);
+        watchdogThread.start();
+    }
+
+    private void runWatchdogLoop() {
+        int attempt = 0;
+        int consecutiveHealthFails = 0;
+
+        while (running) {
+            try {
+                if (!pageLoaded || currentUrl == null) {
+                    attempt++;
+                    String tabletIp = ServerDiscovery.getLocalWifiIp(MainActivity.this);
+                    String last = safeText(ServerDiscovery.getSavedUrl(MainActivity.this));
+                    showOverlay(true,
+                            "SEARCHING FOR CARDDECK COMPANION...",
+                            "ATTEMPT #" + attempt + " — UDP DISCOVERY (PORT 47322)",
+                            "TABLET: " + tabletIp + "  |  SAVED: " + last);
+
+                    String found = ServerDiscovery.discoverServer(MainActivity.this, attempt == 1);
+                    if (found != null) {
+                        Log.i(TAG, "Discovered CardDeck server: " + found);
+                        attempt = 0;
+                        consecutiveHealthFails = 0;
+                        loadServerUrl(found);
+                        sleepWatchdog(3500);
+                    } else {
+                        long waitMs = Math.min(8000L, 2000L + (attempt * 1000L));
+                        sleepWatchdog(waitMs);
+                    }
+                } else {
+                    // Page is loaded: periodically verify server health & detect IP changes.
+                    boolean ok = ServerDiscovery.probeHealth(currentUrl, 2000);
+                    if (ok) {
+                        consecutiveHealthFails = 0;
+                        sleepWatchdog(5000);
+                    } else {
+                        consecutiveHealthFails++;
+                        if (consecutiveHealthFails >= 2) {
+                            // Server may have moved to a new DHCP IP — run UDP rediscovery.
+                            String rediscovered = ServerDiscovery.discoverServer(MainActivity.this, false);
+                            if (rediscovered != null) {
+                                if (!rediscovered.equals(currentUrl)) {
+                                    Log.i(TAG, "Companion IP changed: " + currentUrl + " -> " + rediscovered);
+                                    consecutiveHealthFails = 0;
+                                    loadServerUrl(rediscovered);
+                                } else {
+                                    // Same IP came back online; JS polling recovers automatically,
+                                    // reset fail count.
+                                    consecutiveHealthFails = 0;
+                                }
+                            }
+                        }
+                        sleepWatchdog(4000);
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Watchdog exception: " + e.getMessage());
+                sleepWatchdog(3000);
+            }
+        }
+    }
+
+    private void sleepWatchdog(long ms) {
+        synchronized (watchdogLock) {
+            if (!running) return;
+            try {
+                watchdogLock.wait(ms);
+            } catch (InterruptedException ignored) {}
+        }
+    }
+
+    private static String safeText(String s) {
+        return (s == null || s.length() == 0) ? "NONE" : s;
+    }
+}

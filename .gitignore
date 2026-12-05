@@ -31,6 +31,11 @@ venv/
 secrets/
 credentials/
 
+# Android Kiosk APK build outputs & local signing keys
+tablet/android-kiosk/build/
+*.apk
+*.keystore
+
 # OS / Editor files
 .DS_Store
 Thumbs.db

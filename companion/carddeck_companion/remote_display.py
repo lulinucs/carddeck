@@ -495,8 +495,16 @@ class RemoteDisplayServer:
         return Handler
 
     def start(self) -> bool:
+        class _QuietThreadingHTTPServer(ThreadingHTTPServer):
+            def handle_error(self, request, client_address) -> None:
+                import sys
+                exc = sys.exc_info()[1]
+                if isinstance(exc, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, TimeoutError)):
+                    return
+                super().handle_error(request, client_address)
+
         try:
-            httpd = ThreadingHTTPServer((self._bind_host, self._http_port), self._make_handler())
+            httpd = _QuietThreadingHTTPServer((self._bind_host, self._http_port), self._make_handler())
             httpd.daemon_threads = True
             self._server = httpd
         except Exception as exc:

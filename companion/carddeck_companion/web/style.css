@@ -1,5 +1,6 @@
-/* CardDeck Remote Display — Legacy Android 5/6 Compatible Retro CRT Theme
- * No CSS Grid, no CSS Custom Properties (var()), no external fonts, zero heavy animations.
+/* CardDeck Remote Display — Legacy Android 4.2+ (API 17+) Retro CRT Theme
+ * Tuned for 1280x800 landscape desk readability (with compact fallback <= 620px height).
+ * Zero Flexbox, zero CSS Grid, zero CSS variables, zero external fonts, zero heavy animations.
  */
 
 * {
@@ -17,8 +18,8 @@ html, body {
   overflow: hidden;
   background-color: #050806;
   color: #38ff80;
-  font-family: "DejaVu Sans Mono", "Droid Sans Mono", "Liberation Mono", "Courier New", monospace;
-  font-size: 14px;
+  font-family: "Droid Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace;
+  font-size: 16px;
   line-height: 1.25;
   pointer-events: none;
 }
@@ -31,14 +32,14 @@ html, body {
   clear: both;
 }
 
-/* TOP BAR */
+/* TOP INSTRUMENT BAR */
 #topbar {
   width: 100%;
-  height: 36px;
-  line-height: 36px;
+  height: 54px;
+  line-height: 54px;
   background-color: #08100a;
   border-bottom: 2px solid #14522c;
-  padding: 0 12px;
+  padding: 0 16px;
   overflow: hidden;
 }
 
@@ -51,20 +52,21 @@ html, body {
 }
 
 .brand {
-  font-size: 18px;
+  font-size: 26px;
   font-weight: bold;
-  letter-spacing: 2px;
+  letter-spacing: 3px;
   color: #38ff80;
-  margin-right: 10px;
+  margin-right: 14px;
+  vertical-align: middle;
 }
 
 .badge {
   display: inline-block;
-  padding: 2px 7px;
-  margin-right: 6px;
-  font-size: 12px;
+  padding: 4px 11px;
+  margin-right: 8px;
+  font-size: 15px;
   font-weight: bold;
-  line-height: 16px;
+  line-height: 20px;
   border: 1px solid #14522c;
   background-color: #0a130d;
   vertical-align: middle;
@@ -91,21 +93,21 @@ html, body {
 }
 
 .clock {
-  font-size: 16px;
+  font-size: 24px;
   font-weight: bold;
   color: #38ff80;
-  margin-left: 4px;
+  margin-left: 8px;
   vertical-align: middle;
 }
 
-/* MAIN STAGE */
+/* MAIN STAGE (710px usable height on 1280x800) */
 .stage {
   position: absolute;
-  top: 38px;
-  bottom: 26px;
+  top: 56px;
+  bottom: 32px;
   left: 0;
   right: 0;
-  padding: 8px;
+  padding: 12px 14px;
   overflow: hidden;
 }
 
@@ -113,49 +115,71 @@ html, body {
   float: left;
   width: 55%;
   height: 100%;
-  padding-right: 6px;
+  padding-right: 8px;
 }
 
 .col-right {
   float: left;
   width: 45%;
   height: 100%;
-  padding-left: 6px;
+  padding-left: 8px;
 }
 
 .panel {
   background-color: #0a130d;
-  border: 1px solid #14522c;
-  padding: 8px 10px;
-  margin-bottom: 8px;
+  border: 1px solid #186234;
+  padding: 12px 16px;
+  margin-bottom: 12px;
   overflow: hidden;
+}
+
+.panel-media {
+  height: 31%;
+}
+
+.panel-mixer {
+  height: 41%;
+}
+
+.panel-macros-strip {
+  height: 24%;
+  margin-bottom: 0;
+}
+
+.panel-sys {
+  height: 76%;
+}
+
+.panel-hermes {
+  height: 21%;
+  margin-bottom: 0;
 }
 
 .panel-full {
   width: 100%;
   height: 100%;
   margin-bottom: 0;
-  padding: 14px 16px;
+  padding: 18px 22px;
 }
 
 .panel-hdr {
-  border-bottom: 1px solid #123620;
-  padding-bottom: 4px;
-  margin-bottom: 7px;
+  border-bottom: 1px solid #144225;
+  padding-bottom: 6px;
+  margin-bottom: 12px;
   overflow: hidden;
 }
 
 .hdr-title {
   float: left;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: bold;
-  letter-spacing: 1px;
+  letter-spacing: 1.5px;
   color: #38ff80;
 }
 
 .hdr-tag {
   float: right;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: bold;
   color: #1cb256;
 }
@@ -167,21 +191,21 @@ html, body {
 /* OVERVIEW MEDIA */
 .now-row {
   overflow: hidden;
-  margin-bottom: 8px;
+  margin-bottom: 16px;
 }
 
 .play-icon {
   float: left;
-  width: 34px;
-  height: 34px;
-  line-height: 32px;
+  width: 58px;
+  height: 58px;
+  line-height: 54px;
   text-align: center;
-  font-size: 16px;
+  font-size: 26px;
   font-weight: bold;
-  border: 1px solid #1cb256;
+  border: 2px solid #1cb256;
   background-color: #050806;
   color: #38ff80;
-  margin-right: 10px;
+  margin-right: 14px;
 }
 
 .play-icon-amber {
@@ -191,10 +215,11 @@ html, body {
 
 .now-text {
   overflow: hidden;
+  padding-top: 2px;
 }
 
 .track-title {
-  font-size: 17px;
+  font-size: 27px;
   font-weight: bold;
   color: #38ff80;
   white-space: nowrap;
@@ -203,37 +228,37 @@ html, body {
 }
 
 .track-artist {
-  font-size: 13px;
+  font-size: 19px;
   color: #1cb256;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .vol-row {
   overflow: hidden;
-  padding-top: 4px;
-  border-top: 1px solid #0f2c1a;
+  padding-top: 12px;
+  border-top: 1px solid #10321d;
 }
 
 .vol-lbl {
   float: left;
-  width: 62px;
-  font-size: 12px;
+  width: 82px;
+  font-size: 15px;
   font-weight: bold;
   color: #1cb256;
-  line-height: 18px;
+  line-height: 24px;
 }
 
 .vol-val {
   float: right;
-  width: 56px;
+  width: 74px;
   text-align: right;
-  font-size: 14px;
+  font-size: 22px;
   font-weight: bold;
   color: #38ff80;
-  line-height: 18px;
+  line-height: 24px;
 }
 
 /* SEGMENTED RETRO BARS */
@@ -246,22 +271,22 @@ html, body {
 
 .seg {
   display: inline-block;
-  width: 8px;
-  height: 12px;
-  margin-right: 3px;
+  width: 19px;
+  height: 20px;
+  margin-right: 4px;
   background-color: #0d2616;
 }
 
 .seg-bar-lg .seg {
-  width: 10px;
-  height: 14px;
-  margin-right: 3px;
+  width: 17px;
+  height: 22px;
+  margin-right: 4px;
 }
 
 .seg-bar-xl .seg {
-  width: 15px;
-  height: 24px;
-  margin-right: 4px;
+  width: 28px;
+  height: 36px;
+  margin-right: 6px;
 }
 
 .seg-green {
@@ -283,8 +308,8 @@ html, body {
 /* MIXER ROWS */
 .mixer-row {
   overflow: hidden;
-  padding: 4px 2px;
-  border-bottom: 1px solid #0d2215;
+  padding: 10px 4px;
+  border-bottom: 1px solid #0e2818;
 }
 
 .mixer-row:last-child {
@@ -293,26 +318,28 @@ html, body {
 
 .mx-name {
   float: left;
-  width: 112px;
-  font-size: 13px;
+  width: 175px;
+  font-size: 18px;
   color: #38ff80;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  line-height: 22px;
 }
 
 .mx-pin {
   color: #ffb81c;
-  margin-right: 3px;
+  margin-right: 5px;
 }
 
 .mx-val {
   float: right;
-  width: 48px;
+  width: 68px;
   text-align: right;
-  font-size: 13px;
+  font-size: 18px;
   font-weight: bold;
   color: #38ff80;
+  line-height: 22px;
 }
 
 .val-amber {
@@ -336,11 +363,12 @@ html, body {
   float: left;
   width: 32%;
   margin-right: 1.3%;
-  margin-bottom: 4px;
-  padding: 3px 5px;
+  margin-bottom: 10px;
+  padding: 10px 10px;
   background-color: #050806;
-  border: 1px solid #14522c;
-  font-size: 11px;
+  border: 1px solid #186234;
+  font-size: 14px;
+  font-weight: bold;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -349,41 +377,48 @@ html, body {
 .macro-key {
   color: #ffb81c;
   font-weight: bold;
-  margin-right: 4px;
+  margin-right: 6px;
 }
 
 /* SYSTEM MONITOR */
+.panel-sys .seg {
+  width: 17px;
+  height: 20px;
+  margin-right: 3px;
+}
+
 .gauge-row {
   overflow: hidden;
-  margin-bottom: 6px;
+  margin-bottom: 16px;
 }
 
 .g-lbl {
   float: left;
-  width: 36px;
-  font-size: 13px;
+  width: 52px;
+  font-size: 18px;
   font-weight: bold;
   color: #1cb256;
-  line-height: 14px;
+  line-height: 22px;
 }
 
 .g-val {
   float: right;
-  width: 96px;
+  width: 142px;
   text-align: right;
-  font-size: 13px;
+  font-size: 17px;
   font-weight: bold;
   color: #38ff80;
-  line-height: 14px;
+  line-height: 22px;
 }
 
 .meta-line {
   overflow: hidden;
-  padding: 5px 0;
-  margin-top: 4px;
-  border-top: 1px solid #123620;
-  border-bottom: 1px solid #123620;
-  font-size: 12px;
+  padding: 10px 0;
+  margin-top: 8px;
+  border-top: 1px solid #144225;
+  border-bottom: 1px solid #144225;
+  font-size: 15px;
+  font-weight: bold;
   color: #1cb256;
 }
 
@@ -392,14 +427,14 @@ html, body {
 }
 
 .procs-wrap {
-  margin-top: 6px;
+  margin-top: 14px;
 }
 
 .proc-hdr {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: bold;
   color: #ffb81c;
-  margin-bottom: 3px;
+  margin-bottom: 8px;
   overflow: hidden;
 }
 
@@ -409,9 +444,14 @@ html, body {
 
 .proc-row {
   overflow: hidden;
-  font-size: 12px;
-  padding: 2px 0;
+  font-size: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid #0d2215;
   color: #1cb256;
+}
+
+.proc-row:last-child {
+  border-bottom: none;
 }
 
 .proc-row-top {
@@ -434,8 +474,10 @@ html, body {
 
 /* HERMES */
 .hermes-line {
-  font-size: 12px;
+  font-size: 16px;
+  line-height: 1.7;
   color: #1cb256;
+  padding-top: 8px;
 }
 
 /* FOLLOW MODE LARGE LAYOUTS */
@@ -445,31 +487,31 @@ html, body {
 }
 
 .fl-media-hero {
-  padding: 26px 12px;
+  padding: 68px 24px 48px 24px;
   text-align: center;
 }
 
 .fl-play-badge {
   display: inline-block;
-  padding: 6px 16px;
+  padding: 10px 26px;
   border: 2px solid #38ff80;
-  font-size: 20px;
+  font-size: 28px;
   font-weight: bold;
-  margin-bottom: 14px;
+  margin-bottom: 24px;
 }
 
 .fl-track-title {
-  font-size: 30px;
+  font-size: 46px;
   font-weight: bold;
   color: #38ff80;
-  margin-bottom: 8px;
+  margin-bottom: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .fl-track-artist {
-  font-size: 20px;
+  font-size: 30px;
   color: #1cb256;
   white-space: nowrap;
   overflow: hidden;
@@ -477,34 +519,42 @@ html, body {
 }
 
 .vol-row-xl {
-  margin-top: 22px;
-  padding-top: 14px;
+  margin-top: 48px;
+  padding-top: 22px;
 }
 
 .vol-row-xl .vol-lbl {
-  width: 110px;
-  font-size: 16px;
-  line-height: 26px;
+  width: 160px;
+  font-size: 22px;
+  line-height: 38px;
 }
 
 .vol-val-xl {
-  width: 82px;
-  font-size: 24px;
-  line-height: 26px;
+  width: 110px;
+  font-size: 34px;
+  line-height: 38px;
 }
 
 .mixer-list-lg .mixer-row {
-  padding: 8px 4px;
+  padding: 16px 8px;
 }
 
 .mixer-list-lg .mx-name {
-  width: 170px;
-  font-size: 18px;
+  width: 280px;
+  font-size: 24px;
+  line-height: 28px;
 }
 
 .mixer-list-lg .mx-val {
-  width: 72px;
-  font-size: 18px;
+  width: 100px;
+  font-size: 24px;
+  line-height: 28px;
+}
+
+.mixer-list-lg .seg {
+  width: 34px;
+  height: 28px;
+  margin-right: 6px;
 }
 
 .fl-macros-pages {
@@ -512,81 +562,91 @@ html, body {
 }
 
 .fl-macro-page {
-  margin-bottom: 12px;
+  margin-bottom: 20px;
 }
 
 .fl-macro-page-title {
-  font-size: 14px;
+  font-size: 18px;
   font-weight: bold;
   color: #ffb81c;
-  margin-bottom: 6px;
+  margin-bottom: 10px;
 }
 
 .fl-macro-card {
   float: left;
   width: 32%;
   margin-right: 1.3%;
-  margin-bottom: 8px;
-  padding: 10px;
+  margin-bottom: 12px;
+  padding: 18px 14px;
   background-color: #050806;
-  border: 1px solid #1cb256;
-  font-size: 15px;
+  border: 2px solid #1cb256;
+  font-size: 20px;
   font-weight: bold;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fl-sys-left {
   float: left;
   width: 58%;
-  padding-right: 14px;
+  padding-right: 20px;
 }
 
 .fl-sys-right {
   float: left;
   width: 42%;
-  padding-left: 14px;
-  border-left: 1px solid #123620;
+  padding-left: 20px;
+  border-left: 1px solid #144225;
 }
 
 .gauge-row-lg {
-  margin-bottom: 14px;
+  margin-bottom: 28px;
 }
 
 .gauge-row-lg .g-lbl {
-  width: 52px;
-  font-size: 17px;
-  line-height: 18px;
+  width: 68px;
+  font-size: 24px;
+  line-height: 28px;
 }
 
 .gauge-row-lg .g-val {
-  width: 120px;
-  font-size: 17px;
-  line-height: 18px;
+  width: 180px;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.gauge-row-lg .seg {
+  width: 24px;
+  height: 28px;
+  margin-right: 5px;
 }
 
 .meta-line-lg {
-  font-size: 15px;
-  padding: 10px 0;
+  font-size: 20px;
+  padding: 16px 0;
+  margin-top: 18px;
 }
 
 .procs-list-lg .proc-row {
-  font-size: 16px;
-  padding: 6px 0;
+  font-size: 20px;
+  padding: 14px 0;
   border-bottom: 1px solid #0d2215;
 }
 
 .fl-hermes-box {
-  padding: 20px 10px;
-  font-size: 18px;
-  line-height: 2.0;
+  padding: 36px 20px;
+  font-size: 26px;
+  line-height: 2.2;
   color: #1cb256;
 }
 
 .fl-hermes-note {
-  margin-top: 16px;
-  padding: 8px 12px;
-  border: 1px solid #c48410;
+  margin-top: 28px;
+  padding: 14px 18px;
+  border: 2px solid #c48410;
   color: #ffb81c;
-  font-size: 14px;
+  font-size: 18px;
 }
 
 /* FOOTER */
@@ -595,18 +655,19 @@ html, body {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 24px;
-  line-height: 24px;
+  height: 30px;
+  line-height: 30px;
   background-color: #08100a;
   border-top: 1px solid #14522c;
-  padding: 0 12px;
-  font-size: 11px;
-  color: #14522c;
+  padding: 0 16px;
+  font-size: 13px;
+  color: #1cb256;
   overflow: hidden;
 }
 
 .footer-right {
   float: right;
+  color: #186234;
 }
 
 /* OFFLINE RECOVERY OVERLAY */
@@ -616,7 +677,7 @@ html, body {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(5, 8, 6, 0.94);
+  background-color: rgba(5, 8, 6, 0.95);
   z-index: 100;
 }
 
@@ -624,30 +685,30 @@ html, body {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 440px;
-  margin-left: -220px;
-  margin-top: -70px;
-  padding: 20px;
+  width: 560px;
+  margin-left: -280px;
+  margin-top: -95px;
+  padding: 28px;
   background-color: #0a130d;
   border: 2px solid #ffb81c;
   text-align: center;
 }
 
 .offline-title {
-  font-size: 20px;
+  font-size: 26px;
   font-weight: bold;
   color: #ffb81c;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
 .offline-sub {
-  font-size: 13px;
+  font-size: 16px;
   color: #1cb256;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
 }
 
 .offline-retry {
-  font-size: 14px;
+  font-size: 18px;
   font-weight: bold;
   color: #38ff80;
 }
@@ -661,4 +722,24 @@ html, body {
   bottom: 0;
   background-color: #000000;
   z-index: 200;
+}
+
+/* COMPACT FALLBACK FOR SMALLER SCREENS (e.g. 800x480 / 1024x600) */
+@media screen and (max-height: 620px) {
+  #topbar { height: 38px; line-height: 38px; }
+  .brand { font-size: 18px; }
+  .badge { font-size: 12px; padding: 2px 7px; }
+  .clock { font-size: 17px; }
+  .stage { top: 40px; bottom: 26px; padding: 8px; }
+  .panel { padding: 8px 10px; margin-bottom: 8px; }
+  .hdr-title, .hdr-tag { font-size: 13px; }
+  .track-title { font-size: 18px; }
+  .track-artist { font-size: 14px; }
+  .play-icon { width: 38px; height: 38px; line-height: 34px; font-size: 18px; }
+  .seg { width: 10px; height: 14px; margin-right: 3px; }
+  .seg-bar-lg .seg { width: 11px; height: 14px; }
+  .mx-name, .mx-val, .g-lbl, .g-val { font-size: 13px; }
+  .proc-row, .meta-line, .hermes-line { font-size: 12px; padding: 3px 0; }
+  .macro-chip { font-size: 11px; padding: 4px 6px; margin-bottom: 4px; }
+  #footer { height: 24px; line-height: 24px; font-size: 11px; }
 }

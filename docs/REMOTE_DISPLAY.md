@@ -68,8 +68,18 @@ Coletado via `tablet/inspect_tablet.ps1`:
 
 ### Limitações Reais do Android 4.2.2 e Decisão de Quiosque
 - O Android 4.2.2 **não** possui *Immersive Sticky Mode* (introduzido no Android 4.4 / API 19), mas suporta `FLAG_FULLSCREEN`, `FLAG_KEEP_SCREEN_ON`, `SYSTEM_UI_FLAG_HIDE_NAVIGATION` + `SYSTEM_UI_FLAG_LOW_PROFILE`, orientação horizontal travada e `settings put global stay_on_while_plugged_in 7`.
-- O `Firefox 68.11.0` renderiza muito bem, **porém** não atua como *Home Launcher*, não inicia sozinho no boot, mantém barra de endereço/navegação sem interação humana, consome ~180–220 MB de RAM (de 758 MB totais) e não faz descoberta UDP de IP dinâmico.
-- Portanto, além da compatibilidade direta com Firefox 68 e do carregador offline `tablet/bootstrap.html`, um **APK Android mínimo, open-source e compilado localmente** (`minSdk=17`, sem bibliotecas externas) é a solução definitiva para quiosque verdadeiramente autônomo (launcher + auto-start + watchdog + descoberta UDP `47322` + WebView em tela cheia).
+- O `Firefox 68.11.0` foi testado ao vivo via ADB e descartado como solução principal de quiosque: mantém barra de abas/endereço, exibe popups modais, não atua como *Home Launcher*, não inicia no boot e não faz descoberta UDP de IP dinâmico.
+- **Solução implementada e validada no hardware:** APK mínimo próprio e aberto ([tablet/android-kiosk/](../tablet/android-kiosk/), **~20 KB**, `minSdk=17`, zero dependências externas), compilado localmente via `tablet/android-kiosk/build.ps1` e provisionado via `tablet/provision_tablet.ps1`:
+  - Atua como **Home Launcher dedicado** (`CATEGORY_HOME`) + receptor `BOOT_COMPLETED`.
+  - Tela cheia real sem barra de status, sem barra de navegação e sem barra de endereço (`1280×800` úteis).
+  - Descoberta ativa UDP LAN (`47322`, broadcast direcionado + global) + persistência do último IP válido + redescoberta automática quando o IP do PC muda por DHCP.
+  - Watchdog nativo que exibe tela escura retrô de recuperação quando o servidor está offline antes mesmo do boot — nunca exibe página de erro do navegador.
+  - WebView somente leitura (toques consumidos, navegação externa bloqueada estritamente para fora da LAN descoberta).
+
+### Scripts Reutilizáveis (`tablet/`)
+- `tablet/inspect_tablet.ps1`: diagnóstico somente leitura via ADB.
+- `tablet/android-kiosk/build.ps1`: compila e assina (v1+v2, API 17) `CardDeckDisplay.apk` localmente com JDK 17 + Android SDK.
+- `tablet/provision_tablet.ps1`: aplica configurações não destrutivas via ADB (tela sempre ligada carregando, horizontal travado, brilho confortável, Wi-Fi sempre ativo, notificações silenciosas), instala o APK e inicia o quiosque.
 
 ## 5. Segurança
 

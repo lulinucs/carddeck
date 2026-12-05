@@ -10,7 +10,8 @@
   - Servidor HTTP LAN-only somente leitura (`:47321`) + respondedor de descoberta UDP (`:47322`) embarcados diretamente no `carddeck-companion` (`remote_display.py`), consumindo o mesmo estado compartilhado sem coleta duplicada.
   - Interface web retrô CRT (`web/index.html`, `style.css`, `app.js`) 100% ES5 (`XMLHttpRequest`, zero Flexbox/Grid/CSS vars/fontes externas), modos `OVERVIEW` e `FOLLOW`, tela preta de descanso por software (`Fn+P`), detecção de dados desatualizados, backoff progressivo e recuperação automática.
   - Firmware `v0.5.0` gravado e conectado no M5Cardputer (`COM5`, `RAM: 22,2%`, `Flash: 36,8%`) com atalhos `Fn+O/H/P/I/R` e envio automático de tela (`mode`).
-  - Tablet **Genesis GT-1440** conectado e diagnosticado via ADB: **Android 4.2.2 (API 17)**, `armeabi-v7a`, `1280×800`, `758 MB` RAM, Wi-Fi `192.168.0.57`, `Firefox 68.11.0` e `Browser 4.2.2`.
+  - Tablet **Genesis GT-1440** provisionado via ADB: **Android 4.2.2 (API 17)**, `armeabi-v7a`, `1280×800`, `758 MB` RAM, Wi-Fi `192.168.0.57`.
+  - **APK quiosque mínimo próprio (`tablet/android-kiosk/`, 20,4 KB, `minSdk=17`, zero dependências externas)** compilado localmente, assinado (v1+v2), instalado via ADB e validado ao vivo (`31,9 MB` RAM PSS total, tela cheia real sem barras, descoberta automática UDP `47322`, recuperação offline antes do boot e redescoberta após mudança de IP).
 - **Hardware confirmado:** `M5Cardputer` original (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash GigaDevice QIO, MAC `c0:4e:30:11:83:18`).
 - **Backup de fábrica:** `backups/cardputer_factory_8mb.bin` (8.388.608 bytes, não versionado), verificado via SHA-256 e `esptool.py verify_flash`. Guia em `docs/BACKUP_RESTORE.md`.
 
@@ -34,7 +35,9 @@
 - [x] Compilação e gravação limpa `v0.5.0` (`RAM: 22,2%`, `Flash: 36,8%`, hash verificado) + handshake ao vivo `fw=0.5.0`.
 - [x] Endpoints HTTP (`:47321`) e descoberta UDP (`:47322`) validados ao vivo.
 - [x] Diagnóstico real do tablet Genesis GT-1440 via ADB (`Android 4.2.2 / API 17`, `1280×800`, Wi-Fi na mesma LAN).
-- [ ] Provisionamento quiosque do Genesis GT-1440 via ADB e bateria completa de testes de resiliência (Seção 10).
+- [x] Provisionamento via ADB (`tablet/provision_tablet.ps1`) + APK quiosque próprio (`CardDeckDisplay.apk`, 20,4 KB, 31,9 MB RAM PSS).
+- [x] Testes reais no GT-1440: boot com servidor offline + IP antigo (`192.168.0.250`) → descoberta UDP automática (`192.168.0.27:47321`) → recuperação live sem toque; parada e reinício do companion com overlay offline + retorno automático.
+- [ ] Validação física com o usuário: controle ao vivo pelo Cardputer (`Fn+O/H/P/I/R`, `1..5`), definição one-time como *Home Launcher* padrão (para auto-start imediato no reboot) e teste de queda/retorno do Wi-Fi.
 
 ## Próximos Passos
 
