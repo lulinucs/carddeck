@@ -1,6 +1,6 @@
-/* CardDeck Remote Display — Legacy Android 4.2+ (API 17+) Retro CRT Theme
- * Tuned for 1280x800 landscape desk readability (with compact fallback <= 620px height).
- * Zero Flexbox, zero CSS Grid, zero CSS variables, zero external fonts, zero heavy animations.
+/* CardDeck Remote Control — Legacy Android 4.2+ (API 17 / WebKit 534) Touch-First CRT Theme
+ * Supports DARK (CRT Phosphor) and LIGHT (Reflective Industrial LCD) themes without page reload.
+ * Zero Flexbox, zero CSS Grid, zero CSS Custom Properties, zero external fonts, zero heavy animations.
  */
 
 * {
@@ -10,6 +10,7 @@
   padding: 0;
   -webkit-user-select: none;
   user-select: none;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
 }
 
 html, body {
@@ -21,7 +22,6 @@ html, body {
   font-family: "Droid Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace;
   font-size: 16px;
   line-height: 1.25;
-  pointer-events: none;
 }
 
 .hidden {
@@ -32,14 +32,20 @@ html, body {
   clear: both;
 }
 
-/* TOP INSTRUMENT BAR */
+button {
+  font-family: "Droid Sans Mono", "DejaVu Sans Mono", "Liberation Mono", "Courier New", monospace;
+  outline: none;
+  cursor: pointer;
+}
+
+/* ================= TOP BAR ================= */
 #topbar {
   width: 100%;
-  height: 54px;
-  line-height: 54px;
+  height: 60px;
+  line-height: 58px;
   background-color: #08100a;
   border-bottom: 2px solid #14522c;
-  padding: 0 16px;
+  padding: 0 14px;
   overflow: hidden;
 }
 
@@ -52,21 +58,21 @@ html, body {
 }
 
 .brand {
-  font-size: 26px;
+  font-size: 25px;
   font-weight: bold;
   letter-spacing: 3px;
   color: #38ff80;
-  margin-right: 14px;
+  margin-right: 12px;
   vertical-align: middle;
 }
 
 .badge {
   display: inline-block;
-  padding: 4px 11px;
-  margin-right: 8px;
-  font-size: 15px;
+  padding: 4px 10px;
+  margin-right: 6px;
+  font-size: 14px;
   font-weight: bold;
-  line-height: 20px;
+  line-height: 18px;
   border: 1px solid #14522c;
   background-color: #0a130d;
   vertical-align: middle;
@@ -92,18 +98,52 @@ html, body {
   border-color: #14522c;
 }
 
+.tb-btn {
+  display: inline-block;
+  height: 44px;
+  line-height: 40px;
+  padding: 0 14px;
+  margin-right: 8px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #38ff80;
+  background-color: #0d1d12;
+  border: 2px solid #1cb256;
+  vertical-align: middle;
+}
+
+.tb-btn-back {
+  padding: 0 20px;
+  font-size: 17px;
+  color: #050806;
+  background-color: #38ff80;
+  border-color: #38ff80;
+  margin-right: 14px;
+}
+
+.tb-btn.btn-active,
+.ctrl-btn.btn-active,
+.mx-btn.btn-active,
+.pager-btn.btn-active,
+.macro-big-btn.btn-active,
+.ov-card.btn-active {
+  background-color: #38ff80 !important;
+  color: #050806 !important;
+  border-color: #38ff80 !important;
+}
+
 .clock {
   font-size: 24px;
   font-weight: bold;
   color: #38ff80;
-  margin-left: 8px;
+  margin-left: 6px;
   vertical-align: middle;
 }
 
-/* MAIN STAGE (710px usable height on 1280x800) */
+/* ================= MAIN STAGE (708px on 1280x800) ================= */
 .stage {
   position: absolute;
-  top: 56px;
+  top: 60px;
   bottom: 32px;
   left: 0;
   right: 0;
@@ -111,58 +151,45 @@ html, body {
   overflow: hidden;
 }
 
-.col-left {
-  float: left;
-  width: 55%;
-  height: 100%;
-  padding-right: 8px;
+.ov-row {
+  width: 100%;
+  height: 48.5%;
+  margin-bottom: 12px;
 }
 
-.col-right {
-  float: left;
-  width: 45%;
-  height: 100%;
-  padding-left: 8px;
+.ov-row-bottom {
+  margin-bottom: 0;
 }
 
 .panel {
   background-color: #0a130d;
-  border: 1px solid #186234;
-  padding: 12px 16px;
-  margin-bottom: 12px;
+  border: 2px solid #186234;
+  padding: 14px 16px;
   overflow: hidden;
 }
 
-.panel-media {
-  height: 31%;
+.ov-card {
+  float: left;
+  width: 49.2%;
+  height: 100%;
+  cursor: pointer;
 }
 
-.panel-mixer {
-  height: 41%;
+.ov-left {
+  margin-right: 1.6%;
 }
 
-.panel-macros-strip {
-  height: 24%;
-  margin-bottom: 0;
-}
-
-.panel-sys {
-  height: 76%;
-}
-
-.panel-hermes {
-  height: 21%;
-  margin-bottom: 0;
+.ov-right {
+  margin-right: 0;
 }
 
 .panel-full {
   width: 100%;
   height: 100%;
-  margin-bottom: 0;
-  padding: 18px 22px;
+  padding: 14px 20px;
 }
 
-.panel-hdr {
+.panel-hdr, .dt-hdr {
   border-bottom: 1px solid #144225;
   padding-bottom: 6px;
   margin-bottom: 12px;
@@ -171,10 +198,14 @@ html, body {
 
 .hdr-title {
   float: left;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: bold;
   letter-spacing: 1.5px;
   color: #38ff80;
+}
+
+.dt-title {
+  font-size: 20px;
 }
 
 .hdr-tag {
@@ -188,10 +219,10 @@ html, body {
   color: #ffb81c;
 }
 
-/* OVERVIEW MEDIA */
+/* ================= OVERVIEW: MEDIA ================= */
 .now-row {
   overflow: hidden;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .play-icon {
@@ -219,7 +250,7 @@ html, body {
 }
 
 .track-title {
-  font-size: 27px;
+  font-size: 26px;
   font-weight: bold;
   color: #38ff80;
   white-space: nowrap;
@@ -236,6 +267,32 @@ html, body {
   margin-top: 4px;
 }
 
+.prog-mini {
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.prog-track {
+  float: left;
+  width: 72%;
+  height: 10px;
+  margin-top: 4px;
+  background-color: #0d2616;
+  border: 1px solid #14522c;
+}
+
+.prog-fill {
+  height: 100%;
+  width: 0%;
+  background-color: #38ff80;
+}
+
+.prog-time {
+  float: right;
+  font-size: 13px;
+  color: #1cb256;
+}
+
 .vol-row {
   overflow: hidden;
   padding-top: 12px;
@@ -245,7 +302,7 @@ html, body {
 .vol-lbl {
   float: left;
   width: 82px;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: bold;
   color: #1cb256;
   line-height: 24px;
@@ -253,7 +310,7 @@ html, body {
 
 .vol-val {
   float: right;
-  width: 74px;
+  width: 78px;
   text-align: right;
   font-size: 22px;
   font-weight: bold;
@@ -261,7 +318,7 @@ html, body {
   line-height: 24px;
 }
 
-/* SEGMENTED RETRO BARS */
+/* ================= SEGMENTED RETRO BARS ================= */
 .seg-bar {
   display: inline-block;
   vertical-align: middle;
@@ -271,22 +328,40 @@ html, body {
 
 .seg {
   display: inline-block;
-  width: 19px;
+  width: 18px;
   height: 20px;
   margin-right: 4px;
   background-color: #0d2616;
 }
 
-.seg-bar-lg .seg {
-  width: 17px;
-  height: 22px;
+.seg-bar-ov .seg {
+  width: 15px;
+  height: 20px;
+  margin-right: 3px;
+}
+
+.seg-bar-sys .seg {
+  width: 18px;
+  height: 20px;
   margin-right: 4px;
 }
 
 .seg-bar-xl .seg {
-  width: 28px;
-  height: 36px;
-  margin-right: 6px;
+  width: 34px;
+  height: 30px;
+  margin-right: 5px;
+}
+
+.seg-bar-prog .seg {
+  width: 36px;
+  height: 14px;
+  margin-right: 4px;
+}
+
+.seg-bar-mx .seg {
+  width: 18px;
+  height: 24px;
+  margin-right: 4px;
 }
 
 .seg-green {
@@ -305,7 +380,7 @@ html, body {
   background-color: #ff5838;
 }
 
-/* MIXER ROWS */
+/* ================= OVERVIEW: MIXER & MACROS & SYS ================= */
 .mixer-row {
   overflow: hidden;
   padding: 10px 4px;
@@ -318,7 +393,7 @@ html, body {
 
 .mx-name {
   float: left;
-  width: 175px;
+  width: 170px;
   font-size: 18px;
   color: #38ff80;
   white-space: nowrap;
@@ -329,7 +404,7 @@ html, body {
 
 .mx-pin {
   color: #ffb81c;
-  margin-right: 5px;
+  margin-right: 4px;
 }
 
 .mx-val {
@@ -354,42 +429,40 @@ html, body {
   color: #14522c !important;
 }
 
-/* MACROS STRIP */
 .macro-strip {
   overflow: hidden;
+  padding-top: 6px;
 }
 
 .macro-chip {
   float: left;
   width: 32%;
-  margin-right: 1.3%;
-  margin-bottom: 10px;
-  padding: 10px 10px;
+  margin-right: 2%;
+  margin-bottom: 14px;
+  padding: 18px 10px;
   background-color: #050806;
   border: 1px solid #186234;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: bold;
+  text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.macro-chip-end {
+  margin-right: 0;
+}
+
 .macro-key {
   color: #ffb81c;
   font-weight: bold;
-  margin-right: 6px;
-}
-
-/* SYSTEM MONITOR */
-.panel-sys .seg {
-  width: 17px;
-  height: 20px;
-  margin-right: 3px;
+  margin-right: 5px;
 }
 
 .gauge-row {
   overflow: hidden;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .g-lbl {
@@ -403,7 +476,7 @@ html, body {
 
 .g-val {
   float: right;
-  width: 142px;
+  width: 155px;
   text-align: right;
   font-size: 17px;
   font-weight: bold;
@@ -413,10 +486,9 @@ html, body {
 
 .meta-line {
   overflow: hidden;
-  padding: 10px 0;
+  padding: 10px 0 2px 0;
   margin-top: 8px;
   border-top: 1px solid #144225;
-  border-bottom: 1px solid #144225;
   font-size: 15px;
   font-weight: bold;
   color: #1cb256;
@@ -426,178 +498,246 @@ html, body {
   float: right;
 }
 
-.procs-wrap {
-  margin-top: 14px;
-}
-
-.proc-hdr {
-  font-size: 14px;
-  font-weight: bold;
-  color: #ffb81c;
-  margin-bottom: 8px;
-  overflow: hidden;
-}
-
-.proc-hdr-r {
-  float: right;
-}
-
-.proc-row {
-  overflow: hidden;
-  font-size: 16px;
-  padding: 7px 0;
-  border-bottom: 1px solid #0d2215;
-  color: #1cb256;
-}
-
-.proc-row:last-child {
-  border-bottom: none;
-}
-
-.proc-row-top {
-  color: #38ff80;
-  font-weight: bold;
-}
-
-.proc-name {
-  float: left;
-  width: 55%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.proc-stat {
-  float: right;
-  text-align: right;
-}
-
-/* HERMES */
-.hermes-line {
-  font-size: 16px;
-  line-height: 1.7;
-  color: #1cb256;
-  padding-top: 8px;
-}
-
-/* FOLLOW MODE LARGE LAYOUTS */
-.follow-pane {
+/* ================= DETAIL 1: MEDIA DECK ================= */
+.detail-pane {
   width: 100%;
   height: 100%;
 }
 
-.fl-media-hero {
-  padding: 68px 24px 48px 24px;
-  text-align: center;
+.dt-media-top {
+  padding: 10px 4px 14px 4px;
+  min-height: 188px;
+}
+
+.art-box {
+  float: left;
+  width: 164px;
+  height: 164px;
+  margin-right: 22px;
+  border: 2px solid #1cb256;
+  background-color: #050806;
+  overflow: hidden;
+}
+
+.art-img {
+  width: 160px;
+  height: 160px;
+  display: block;
+}
+
+.dt-media-meta {
+  overflow: hidden;
+  padding-top: 4px;
 }
 
 .fl-play-badge {
   display: inline-block;
-  padding: 10px 26px;
+  padding: 5px 16px;
   border: 2px solid #38ff80;
-  font-size: 28px;
+  font-size: 18px;
   font-weight: bold;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
 }
 
 .fl-track-title {
-  font-size: 46px;
+  font-size: 38px;
   font-weight: bold;
   color: #38ff80;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .fl-track-artist {
-  font-size: 30px;
+  font-size: 26px;
   color: #1cb256;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.vol-row-xl {
-  margin-top: 48px;
-  padding-top: 22px;
-}
-
-.vol-row-xl .vol-lbl {
-  width: 160px;
-  font-size: 22px;
-  line-height: 38px;
-}
-
-.vol-val-xl {
-  width: 110px;
-  font-size: 34px;
-  line-height: 38px;
-}
-
-.mixer-list-lg .mixer-row {
-  padding: 16px 8px;
-}
-
-.mixer-list-lg .mx-name {
-  width: 280px;
-  font-size: 24px;
-  line-height: 28px;
-}
-
-.mixer-list-lg .mx-val {
-  width: 100px;
-  font-size: 24px;
-  line-height: 28px;
-}
-
-.mixer-list-lg .seg {
-  width: 34px;
-  height: 28px;
-  margin-right: 6px;
-}
-
-.fl-macros-pages {
-  overflow: hidden;
-}
-
-.fl-macro-page {
-  margin-bottom: 20px;
-}
-
-.fl-macro-page-title {
-  font-size: 18px;
-  font-weight: bold;
+.fl-track-album {
+  font-size: 19px;
   color: #ffb81c;
-  margin-bottom: 10px;
-}
-
-.fl-macro-card {
-  float: left;
-  width: 32%;
-  margin-right: 1.3%;
-  margin-bottom: 12px;
-  padding: 18px 14px;
-  background-color: #050806;
-  border: 2px solid #1cb256;
-  font-size: 20px;
-  font-weight: bold;
+  margin-top: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.dt-prog-row {
+  padding: 8px 0 12px 0;
+  overflow: hidden;
+}
+
+.dt-prog-time {
+  float: left;
+  width: 78px;
+  font-size: 17px;
+  font-weight: bold;
+  color: #1cb256;
+  line-height: 16px;
+}
+
+.dt-prog-right {
+  float: right;
+  text-align: right;
+}
+
+.vol-row-xl {
+  margin-top: 4px;
+  padding-top: 14px;
+  margin-bottom: 18px;
+}
+
+.vol-row-xl .vol-lbl {
+  width: 112px;
+  font-size: 20px;
+  line-height: 32px;
+}
+
+.vol-val-xl {
+  width: 110px;
+  font-size: 30px;
+  line-height: 32px;
+}
+
+.dt-media-controls {
+  margin-top: 10px;
+}
+
+.ctrl-row {
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.ctrl-btn {
+  display: block;
+  float: left;
+  height: 92px;
+  line-height: 88px;
+  font-size: 24px;
+  font-weight: bold;
+  color: #38ff80;
+  background-color: #0d1d12;
+  border: 2px solid #1cb256;
+  text-align: center;
+}
+
+.ctrl-3 {
+  width: 32%;
+  margin-right: 2%;
+}
+
+.ctrl-last {
+  margin-right: 0;
+}
+
+.ctrl-primary {
+  border-color: #38ff80;
+  background-color: #112a18;
+}
+
+.ctrl-muted {
+  color: #ffb81c !important;
+  border-color: #ffb81c !important;
+}
+
+/* ================= DETAIL 2: AUDIO MIXER ================= */
+.mx-ctrl-row {
+  padding: 12px 10px;
+  border: 1px solid #144225;
+  background-color: #050806;
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.mx-master-row {
+  border: 2px solid #1cb256;
+  background-color: #0c1a10;
+}
+
+.mx-ctrl-info {
+  float: left;
+  width: 60%;
+  padding-top: 14px;
+  overflow: hidden;
+}
+
+.mx-ctrl-name {
+  float: left;
+  width: 175px;
+  font-size: 22px;
+  font-weight: bold;
+  color: #38ff80;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 28px;
+}
+
+.mx-ctrl-val {
+  float: right;
+  width: 82px;
+  text-align: right;
+  font-size: 22px;
+  font-weight: bold;
+  color: #38ff80;
+  line-height: 28px;
+  margin-right: 8px;
+}
+
+.mx-ctrl-btns {
+  float: right;
+  width: 39%;
+  text-align: right;
+  font-size: 0;
+}
+
+.mx-btn {
+  display: inline-block;
+  width: 31%;
+  height: 58px;
+  line-height: 54px;
+  margin-left: 2%;
+  font-size: 19px;
+  font-weight: bold;
+  color: #38ff80;
+  background-color: #0d1d12;
+  border: 2px solid #1cb256;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.mx-btn-mute {
+  border-color: #c48410;
+  color: #ffb81c;
+}
+
+.mx-slots {
+  min-height: 344px;
+}
+
+.mx-empty {
+  padding: 40px 20px;
+  text-align: center;
+  font-size: 20px;
+  color: #1cb256;
+}
+
+/* ================= DETAIL 3: SYSTEM MONITOR ================= */
 .fl-sys-left {
   float: left;
-  width: 58%;
-  padding-right: 20px;
+  width: 56%;
+  padding-right: 22px;
 }
 
 .fl-sys-right {
   float: left;
-  width: 42%;
-  padding-left: 20px;
-  border-left: 1px solid #144225;
+  width: 44%;
+  padding-left: 22px;
+  border-left: 2px solid #144225;
 }
 
 .gauge-row-lg {
@@ -611,106 +751,238 @@ html, body {
 }
 
 .gauge-row-lg .g-val {
-  width: 180px;
+  width: 190px;
   font-size: 22px;
   line-height: 28px;
 }
 
 .gauge-row-lg .seg {
-  width: 24px;
+  width: 22px;
   height: 28px;
-  margin-right: 5px;
+  margin-right: 4px;
 }
 
 .meta-line-lg {
   font-size: 20px;
   padding: 16px 0;
+  margin-top: 16px;
+  border-bottom: 1px solid #144225;
+}
+
+.sys-host-box {
   margin-top: 18px;
-}
-
-.procs-list-lg .proc-row {
-  font-size: 20px;
-  padding: 14px 0;
-  border-bottom: 1px solid #0d2215;
-}
-
-.fl-hermes-box {
-  padding: 36px 20px;
-  font-size: 26px;
-  line-height: 2.2;
+  padding: 14px;
+  background-color: #050806;
+  border: 1px solid #144225;
+  font-size: 16px;
   color: #1cb256;
 }
 
-.fl-hermes-note {
-  margin-top: 28px;
-  padding: 14px 18px;
-  border: 2px solid #c48410;
+.proc-hdr {
+  font-size: 16px;
+  font-weight: bold;
   color: #ffb81c;
-  font-size: 18px;
+  margin-bottom: 10px;
+  overflow: hidden;
 }
 
-/* FOOTER */
+.proc-hdr-r {
+  float: right;
+}
+
+.proc-row {
+  overflow: hidden;
+  font-size: 19px;
+  padding: 11px 0;
+  border-bottom: 1px solid #0d2215;
+  color: #1cb256;
+}
+
+.proc-row-top {
+  color: #38ff80;
+  font-weight: bold;
+}
+
+.proc-name {
+  float: left;
+  width: 56%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.proc-stat {
+  float: right;
+  text-align: right;
+}
+
+/* ================= DETAIL 4: MACROS ================= */
+.macro-grid {
+  min-height: 430px;
+  overflow: hidden;
+  padding-top: 6px;
+}
+
+.macro-big-btn {
+  display: block;
+  float: left;
+  width: 32%;
+  height: 190px;
+  margin-right: 2%;
+  margin-bottom: 18px;
+  padding: 18px 14px;
+  background-color: #0d1d12;
+  border: 2px solid #1cb256;
+  color: #38ff80;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.macro-big-end {
+  margin-right: 0;
+}
+
+.macro-big-confirm {
+  border-color: #ffb81c;
+}
+
+.macro-big-lbl {
+  display: block;
+  font-size: 28px;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+
+.macro-big-sub {
+  display: block;
+  font-size: 14px;
+  color: #1cb256;
+}
+
+.macro-big-confirm .macro-big-sub {
+  color: #ffb81c;
+}
+
+/* ================= PAGINATION BAR ================= */
+.pager-bar {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #144225;
+  overflow: hidden;
+  text-align: center;
+}
+
+.pager-btn {
+  float: left;
+  width: 240px;
+  height: 60px;
+  line-height: 56px;
+  font-size: 19px;
+  font-weight: bold;
+  color: #38ff80;
+  background-color: #0d1d12;
+  border: 2px solid #1cb256;
+}
+
+.pager-right {
+  float: right;
+}
+
+.pager-btn:disabled {
+  opacity: 0.35;
+}
+
+.pager-lbl {
+  display: inline-block;
+  line-height: 60px;
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffb81c;
+}
+
+/* ================= FOOTER ================= */
 #footer {
   position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
-  height: 30px;
-  line-height: 30px;
+  height: 32px;
+  line-height: 32px;
   background-color: #08100a;
   border-top: 1px solid #14522c;
   padding: 0 16px;
-  font-size: 13px;
+  font-size: 14px;
   color: #1cb256;
   overflow: hidden;
 }
 
 .footer-right {
   float: right;
-  color: #186234;
+  font-weight: bold;
+  color: #38ff80;
 }
 
-/* OFFLINE RECOVERY OVERLAY */
+/* ================= MODALS & OVERLAYS ================= */
 .overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(5, 8, 6, 0.95);
+  background-color: rgba(5, 8, 6, 0.92);
   z-index: 100;
 }
 
-.offline-box {
+.offline-box, .confirm-box {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 560px;
-  margin-left: -280px;
-  margin-top: -95px;
+  width: 600px;
+  margin-left: -300px;
+  margin-top: -130px;
   padding: 28px;
   background-color: #0a130d;
-  border: 2px solid #ffb81c;
+  border: 3px solid #ffb81c;
   text-align: center;
 }
 
-.offline-title {
+.offline-title, .confirm-title {
   font-size: 26px;
   font-weight: bold;
   color: #ffb81c;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
-.offline-sub {
-  font-size: 16px;
-  color: #1cb256;
-  margin-bottom: 14px;
+.offline-sub, .confirm-sub {
+  font-size: 22px;
+  font-weight: bold;
+  color: #38ff80;
+  margin-bottom: 24px;
 }
 
 .offline-retry {
   font-size: 18px;
   font-weight: bold;
-  color: #38ff80;
+  color: #1cb256;
+}
+
+.confirm-btns {
+  overflow: hidden;
+}
+
+.confirm-btn {
+  width: 47%;
+  height: 82px;
+  line-height: 78px;
+  font-size: 24px;
+  margin-right: 6%;
+}
+
+.confirm-danger {
+  margin-right: 0;
+  color: #050806;
+  background-color: #ffb81c;
+  border-color: #ffb81c;
 }
 
 /* SOFTWARE BLACKOUT REST SCREEN */
@@ -722,24 +994,213 @@ html, body {
   bottom: 0;
   background-color: #000000;
   z-index: 200;
+  cursor: pointer;
 }
 
-/* COMPACT FALLBACK FOR SMALLER SCREENS (e.g. 800x480 / 1024x600) */
-@media screen and (max-height: 620px) {
-  #topbar { height: 38px; line-height: 38px; }
-  .brand { font-size: 18px; }
-  .badge { font-size: 12px; padding: 2px 7px; }
-  .clock { font-size: 17px; }
-  .stage { top: 40px; bottom: 26px; padding: 8px; }
-  .panel { padding: 8px 10px; margin-bottom: 8px; }
-  .hdr-title, .hdr-tag { font-size: 13px; }
-  .track-title { font-size: 18px; }
-  .track-artist { font-size: 14px; }
-  .play-icon { width: 38px; height: 38px; line-height: 34px; font-size: 18px; }
-  .seg { width: 10px; height: 14px; margin-right: 3px; }
-  .seg-bar-lg .seg { width: 11px; height: 14px; }
-  .mx-name, .mx-val, .g-lbl, .g-val { font-size: 13px; }
-  .proc-row, .meta-line, .hermes-line { font-size: 12px; padding: 3px 0; }
-  .macro-chip { font-size: 11px; padding: 4px 6px; margin-bottom: 4px; }
-  #footer { height: 24px; line-height: 24px; font-size: 11px; }
+.blackout-hint {
+  position: absolute;
+  bottom: 22px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 14px;
+  letter-spacing: 2px;
+  color: #152419;
+}
+
+/* ================================================================
+ * LIGHT THEME — RETRO INDUSTRIAL REFLECTIVE LCD (ANTI-GLARE DAYTIME)
+ * High contrast, deep forest green ink on pale sage-cream LCD panel.
+ * ================================================================ */
+body.theme-light {
+  background-color: #cfdcc8;
+  color: #09361a;
+}
+
+body.theme-light #topbar,
+body.theme-light #footer {
+  background-color: #becfb5;
+  border-color: #497557;
+  color: #09361a;
+}
+
+body.theme-light .brand,
+body.theme-light .clock,
+body.theme-light .hdr-title,
+body.theme-light .track-title,
+body.theme-light .fl-track-title,
+body.theme-light .vol-val,
+body.theme-light .mx-name,
+body.theme-light .mx-val,
+body.theme-light .mx-ctrl-name,
+body.theme-light .mx-ctrl-val,
+body.theme-light .g-val,
+body.theme-light .proc-row-top,
+body.theme-light .footer-right {
+  color: #072c14;
+}
+
+body.theme-light .hdr-tag,
+body.theme-light .track-artist,
+body.theme-light .fl-track-artist,
+body.theme-light .vol-lbl,
+body.theme-light .g-lbl,
+body.theme-light .meta-line,
+body.theme-light .proc-row,
+body.theme-light .prog-time,
+body.theme-light .dt-prog-time,
+body.theme-light .macro-big-sub,
+body.theme-light .mx-empty,
+body.theme-light .sys-host-box,
+body.theme-light .offline-retry {
+  color: #1c5330;
+}
+
+body.theme-light .panel {
+  background-color: #e4ede0;
+  border-color: #497557;
+}
+
+body.theme-light .panel-hdr,
+body.theme-light .dt-hdr,
+body.theme-light .vol-row,
+body.theme-light .meta-line,
+body.theme-light .pager-bar,
+body.theme-light .fl-sys-right,
+body.theme-light .mixer-row,
+body.theme-light .proc-row {
+  border-color: #8aaa92;
+}
+
+body.theme-light .badge {
+  background-color: #d6e2d0;
+  border-color: #497557;
+  color: #072c14;
+}
+
+body.theme-light .badge-green {
+  border-color: #146936;
+  color: #094520;
+}
+
+body.theme-light .badge-amber,
+body.theme-light .tag-amber,
+body.theme-light .val-amber,
+body.theme-light .mx-pin,
+body.theme-light .macro-key,
+body.theme-light .proc-hdr,
+body.theme-light .pager-lbl,
+body.theme-light .fl-track-album,
+body.theme-light .ctrl-muted,
+body.theme-light .macro-big-confirm .macro-big-sub {
+  color: #8f4700 !important;
+  border-color: #9e5200 !important;
+}
+
+body.theme-light .badge-red,
+body.theme-light .val-red {
+  color: #a61e12 !important;
+  border-color: #a61e12 !important;
+}
+
+body.theme-light .tb-btn,
+body.theme-light .ctrl-btn,
+body.theme-light .mx-btn,
+body.theme-light .pager-btn,
+body.theme-light .macro-big-btn {
+  background-color: #d0dec9;
+  border-color: #2f6644;
+  color: #072c14;
+}
+
+body.theme-light .tb-btn-back {
+  background-color: #0f5228;
+  border-color: #0f5228;
+  color: #eaf2e6;
+}
+
+body.theme-light .ctrl-primary {
+  background-color: #bdd3b5;
+  border-color: #0f5228;
+}
+
+body.theme-light .mx-btn-mute {
+  border-color: #9e5200;
+  color: #8f4700;
+}
+
+body.theme-light .tb-btn.btn-active,
+body.theme-light .ctrl-btn.btn-active,
+body.theme-light .mx-btn.btn-active,
+body.theme-light .pager-btn.btn-active,
+body.theme-light .macro-big-btn.btn-active,
+body.theme-light .ov-card.btn-active {
+  background-color: #0f5228 !important;
+  color: #eaf2e6 !important;
+  border-color: #0f5228 !important;
+}
+
+body.theme-light .play-icon,
+body.theme-light .macro-chip,
+body.theme-light .mx-ctrl-row,
+body.theme-light .art-box,
+body.theme-light .sys-host-box,
+body.theme-light .fl-play-badge {
+  background-color: #d6e2d0;
+  border-color: #3f7050;
+  color: #072c14;
+}
+
+body.theme-light .mx-master-row {
+  background-color: #c7d9c0;
+  border-color: #146936;
+}
+
+body.theme-light .seg,
+body.theme-light .prog-track {
+  background-color: #bfd0b7;
+  border-color: #7ea087;
+}
+
+body.theme-light .seg-green,
+body.theme-light .prog-fill {
+  background-color: #106b34;
+}
+
+body.theme-light .seg-mid {
+  background-color: #248448;
+}
+
+body.theme-light .seg-amber {
+  background-color: #b85d00;
+}
+
+body.theme-light .seg-red {
+  background-color: #c2281a;
+}
+
+body.theme-light .overlay {
+  background-color: rgba(20, 32, 24, 0.78);
+}
+
+body.theme-light .offline-box,
+body.theme-light .confirm-box {
+  background-color: #e4ede0;
+  border-color: #9e5200;
+}
+
+body.theme-light .offline-title,
+body.theme-light .confirm-title {
+  color: #8f4700;
+}
+
+body.theme-light .offline-sub,
+body.theme-light .confirm-sub {
+  color: #072c14;
+}
+
+body.theme-light .confirm-danger {
+  background-color: #b85d00;
+  border-color: #8f4700;
+  color: #ffffff;
 }

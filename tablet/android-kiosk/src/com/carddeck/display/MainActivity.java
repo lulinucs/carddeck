@@ -20,6 +20,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -27,6 +28,9 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Minimal read-only CardDeck Remote Display kiosk activity for legacy Android (API 17+).
@@ -88,15 +92,32 @@ public class MainActivity extends Activity {
         buildUi();
         applyFullscreenFlags();
 
-        // Optional private-LAN hint passed via ADB intent extra
-        Intent intent = getIntent();
-        if (intent != null) {
-            String hint = intent.getStringExtra("server_url");
-            if (hint != null && hint.startsWith("http://")) {
-                Uri u = Uri.parse(hint);
-                if (ServerDiscovery.isPrivateLanIp(u.getHost())) {
-                    ServerDiscovery.saveUrl(this, hint.replaceAll("/+$", ""), u.getHost());
-                }
+        // Optional private-LAN hint & provisioned auth token passed via ADB intent extras
+        handleIntentExtras(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntentExtras(intent);
+    }
+
+    private void handleIntentExtras(Intent intent) {
+        if (intent == null) return;
+        String token = intent.getStringExtra("auth_token");
+        if (token != null && token.trim().length() >= 16) {
+            ServerDiscovery.saveToken(this, token.trim());
+            // Force reload with new provisioned token if already showing a page
+            if (currentUrl != null) {
+                loadServerUrl(currentUrl);
+            }
+        }
+        String hint = intent.getStringExtra("server_url");
+        if (hint != null && hint.startsWith("http://")) {
+            Uri u = Uri.parse(hint);
+            if (ServerDiscovery.isPrivateLanIp(u.getHost())) {
+                ServerDiscovery.saveUrl(this, hint.replaceAll("/+$", ""), u.getHost());
             }
         }
     }
@@ -111,14 +132,27 @@ public class MainActivity extends Activity {
         webView.setHorizontalScrollBarEnabled(false);
         webView.setVerticalScrollBarEnabled(false);
 
-        // Strictly passive, read-only display: consume touch events on WebView.
+        // Allow simple taps to reach the interactive touch-first UI while keeping kiosk flags enforced.
         webView.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
-                applyFullscreenFlags();
-                return true;
+                if (event.getAction() == MotionEvent.ACTION_UP) {
+                    applyFullscreenFlags();
+                }
+                return false;
             }
         });
+        webView.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                return true; // Disable text-selection / context menus on legacy touchscreen
+            }
+        });
+        webView.setLongClickable(false);
+
+        try {
+            CookieManager.getInstance().setAcceptCookie(true);
+        } catch (Exception ignored) {}
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -314,9 +348,16 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 statusTitle.setText("CONNECTING TO " + baseUrl);
-                statusDetail.setText("LOADING CARDDECK DASHBOARD...");
+                statusDetail.setText("LOADING CARDDECK CONTROL PANEL...");
                 webView.stopLoading();
-                webView.loadUrl(baseUrl + "/");
+                String token = ServerDiscovery.getSavedToken(MainActivity.this);
+                if (token != null && token.length() > 0) {
+                    Map<String, String> headers = new HashMap<String, String>();
+                    headers.put("X-CardDeck-Token", token);
+                    webView.loadUrl(baseUrl + "/", headers);
+                } else {
+                    webView.loadUrl(baseUrl + "/");
+                }
             }
         });
     }

@@ -4,50 +4,92 @@
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>CardDeck Remote Display</title>
+  <title>CardDeck Remote Control</title>
   <link rel="stylesheet" href="/style.css">
 </head>
-<body class="mode-overview">
-  <!-- TOP INSTRUMENT BAR -->
+<body class="theme-dark">
+  <!-- TOP INSTRUMENT & CONTROL BAR -->
   <div id="topbar">
     <div class="tb-left">
-      <span class="brand">CARDDECK</span>
+      <button id="btn-back-overview" type="button" class="tb-btn tb-btn-back hidden">&lt; OVERVIEW</button>
+      <span id="brand-title" class="brand">CARDDECK</span>
       <span id="badge-view" class="badge badge-green">OVERVIEW</span>
-      <span id="badge-link" class="badge badge-amber">CARDPUTER: --</span>
-      <span id="badge-screen" class="badge badge-dim">MEDIA</span>
+      <span id="badge-cp" class="badge badge-dim hidden">CP</span>
     </div>
     <div class="tb-right">
+      <button id="btn-theme" type="button" class="tb-btn">LIGHT</button>
+      <button id="btn-blackout" type="button" class="tb-btn">SLEEP</button>
+      <button id="btn-refresh" type="button" class="tb-btn">SYNC</button>
       <span id="badge-stale" class="badge badge-amber hidden">STALE</span>
       <span id="badge-server" class="badge badge-green">LIVE</span>
       <span id="clock-text" class="clock">--:--</span>
     </div>
   </div>
 
-  <!-- OVERVIEW LAYOUT (PERMANENT DESK COCKPIT) -->
+  <!-- OVERVIEW: 2x2 TOUCHABLE COCKPIT GRID -->
   <div id="view-overview" class="stage">
-    <div class="col-left">
-      <!-- MEDIA DECK PANEL -->
-      <div class="panel panel-media">
+    <div class="ov-row">
+      <!-- WIDGET 1: MEDIA DECK -->
+      <div id="card-media" class="panel ov-card ov-left" role="button">
         <div class="panel-hdr">
           <span class="hdr-title">MEDIA DECK</span>
-          <span id="ov-media-app" class="hdr-tag">--</span>
+          <span id="ov-media-app" class="hdr-tag">TAP TO OPEN</span>
         </div>
         <div class="now-row">
           <span id="ov-media-icon" class="play-icon">--</span>
           <div class="now-text">
-            <div id="ov-media-title" class="track-title">NO ACTIVE MEDIA SESSION</div>
+            <div id="ov-media-title" class="track-title">NO ACTIVE MEDIA</div>
             <div id="ov-media-artist" class="track-artist">WAITING FOR PLAYBACK</div>
           </div>
         </div>
+        <div id="ov-prog-wrap" class="prog-mini hidden">
+          <div id="ov-prog-bar" class="prog-track"><div id="ov-prog-fill" class="prog-fill"></div></div>
+          <span id="ov-prog-text" class="prog-time">00:00 / 00:00</span>
+        </div>
         <div class="vol-row">
           <span class="vol-lbl">MASTER</span>
-          <div id="ov-master-bar" class="seg-bar seg-bar-lg"></div>
+          <div id="ov-master-bar" class="seg-bar seg-bar-ov"></div>
           <span id="ov-master-val" class="vol-val">--%</span>
         </div>
       </div>
 
-      <!-- AUDIO MIXER PANEL -->
-      <div class="panel panel-mixer">
+      <!-- WIDGET 2: SYSTEM MONITOR -->
+      <div id="card-system" class="panel ov-card ov-right" role="button">
+        <div class="panel-hdr">
+          <span class="hdr-title">SYSTEM MONITOR</span>
+          <span id="ov-sys-up" class="hdr-tag">UP --</span>
+        </div>
+        <div class="gauge-row">
+          <span class="g-lbl">CPU</span>
+          <div id="ov-cpu-bar" class="seg-bar seg-bar-sys"></div>
+          <span id="ov-cpu-val" class="g-val">N/A</span>
+        </div>
+        <div class="gauge-row">
+          <span class="g-lbl">GPU</span>
+          <div id="ov-gpu-bar" class="seg-bar seg-bar-sys"></div>
+          <span id="ov-gpu-val" class="g-val">N/A</span>
+        </div>
+        <div class="gauge-row">
+          <span class="g-lbl">RAM</span>
+          <div id="ov-ram-bar" class="seg-bar seg-bar-sys"></div>
+          <span id="ov-ram-val" class="g-val">N/A</span>
+        </div>
+        <div class="gauge-row">
+          <span class="g-lbl">DSK</span>
+          <div id="ov-dsk-bar" class="seg-bar seg-bar-sys"></div>
+          <span id="ov-dsk-val" class="g-val">N/A</span>
+        </div>
+        <div class="meta-line">
+          <span id="ov-net-text">NET D:-- U:--</span>
+          <span id="ov-tmp-text" class="meta-right">TMP C:N/A G:N/A</span>
+        </div>
+      </div>
+      <div class="clearfix"></div>
+    </div>
+
+    <div class="ov-row ov-row-bottom">
+      <!-- WIDGET 3: AUDIO MIXER -->
+      <div id="card-mixer" class="panel ov-card ov-left" role="button">
         <div class="panel-hdr">
           <span class="hdr-title">AUDIO MIXER</span>
           <span id="ov-mixer-count" class="hdr-tag">0 APPS</span>
@@ -55,172 +97,187 @@
         <div id="ov-mixer-list" class="mixer-list"></div>
       </div>
 
-      <!-- MACROS STRIP (HIDDEN IN MINIMAL INFO MODE) -->
-      <div id="ov-panel-macros" class="panel panel-macros-strip">
+      <!-- WIDGET 4: MACROS -->
+      <div id="card-macros" class="panel ov-card ov-right" role="button">
         <div class="panel-hdr">
           <span class="hdr-title">MACROS</span>
-          <span id="ov-macro-ack" class="hdr-tag">READY</span>
+          <span id="ov-macro-ack" class="hdr-tag">TAP TO OPEN</span>
         </div>
         <div id="ov-macro-strip" class="macro-strip"></div>
       </div>
+      <div class="clearfix"></div>
     </div>
-
-    <div class="col-right">
-      <!-- SYSTEM MONITOR PANEL -->
-      <div class="panel panel-sys">
-        <div class="panel-hdr">
-          <span class="hdr-title">SYSTEM MONITOR</span>
-          <span id="ov-sys-up" class="hdr-tag">UP --</span>
-        </div>
-        <div class="gauge-row">
-          <span class="g-lbl">CPU</span>
-          <div id="ov-cpu-bar" class="seg-bar"></div>
-          <span id="ov-cpu-val" class="g-val">N/A</span>
-        </div>
-        <div class="gauge-row">
-          <span class="g-lbl">GPU</span>
-          <div id="ov-gpu-bar" class="seg-bar"></div>
-          <span id="ov-gpu-val" class="g-val">N/A</span>
-        </div>
-        <div class="gauge-row">
-          <span class="g-lbl">RAM</span>
-          <div id="ov-ram-bar" class="seg-bar"></div>
-          <span id="ov-ram-val" class="g-val">N/A</span>
-        </div>
-        <div class="gauge-row">
-          <span class="g-lbl">DSK</span>
-          <div id="ov-dsk-bar" class="seg-bar"></div>
-          <span id="ov-dsk-val" class="g-val">N/A</span>
-        </div>
-        <div class="meta-line">
-          <span id="ov-net-text">NET D:-- U:--</span>
-          <span id="ov-tmp-text" class="meta-right">TMP C:N/A G:N/A</span>
-        </div>
-        <div id="ov-procs-wrap" class="procs-wrap">
-          <div class="proc-hdr"><span>TOP PROCESSES</span><span class="proc-hdr-r">CPU / MEM</span></div>
-          <div id="ov-procs-list" class="procs-list"></div>
-        </div>
-      </div>
-
-      <!-- HERMES STANDBY PANEL -->
-      <div id="ov-panel-hermes" class="panel panel-hermes">
-        <div class="panel-hdr">
-          <span class="hdr-title">HERMES AGENT</span>
-          <span class="hdr-tag tag-amber">STANDBY</span>
-        </div>
-        <div class="hermes-line">CODEX: -- &nbsp;|&nbsp; CLAUDE: -- &nbsp;|&nbsp; ANTIGRAVITY: --</div>
-      </div>
-    </div>
-    <div class="clearfix"></div>
   </div>
 
-  <!-- FOLLOW LAYOUT (MIRRORS ACTIVE CARDPUTER SCREEN IN LARGE FORMAT) -->
-  <div id="view-follow" class="stage hidden">
-    <!-- FOLLOW: MEDIA -->
-    <div id="fl-media" class="follow-pane hidden">
+  <!-- DETAILED FULLSCREEN VIEWS -->
+  <div id="view-detail" class="stage hidden">
+    <!-- DETAIL 1: MEDIA DECK -->
+    <div id="dt-media" class="detail-pane hidden">
       <div class="panel panel-full">
-        <div class="panel-hdr">
-          <span class="hdr-title">MEDIA DECK [FOLLOW]</span>
-          <span id="fl-media-app" class="hdr-tag">--</span>
+        <div class="dt-hdr">
+          <span class="hdr-title dt-title">MEDIA DECK</span>
+          <span id="dt-media-app" class="hdr-tag">--</span>
         </div>
-        <div class="fl-media-hero">
-          <div id="fl-media-status" class="fl-play-badge">--</div>
-          <div id="fl-media-title" class="fl-track-title">NO ACTIVE MEDIA SESSION</div>
-          <div id="fl-media-artist" class="fl-track-artist">WAITING FOR PLAYBACK</div>
+
+        <div class="dt-media-top">
+          <div id="dt-art-box" class="art-box hidden">
+            <img id="dt-art-img" class="art-img" src="" alt="">
+          </div>
+          <div class="dt-media-meta">
+            <div id="dt-media-status" class="fl-play-badge">IDLE</div>
+            <div id="dt-media-title" class="fl-track-title">NO ACTIVE MEDIA SESSION</div>
+            <div id="dt-media-artist" class="fl-track-artist">WAITING FOR PLAYBACK</div>
+            <div id="dt-media-album" class="fl-track-album hidden"></div>
+          </div>
+          <div class="clearfix"></div>
         </div>
+
+        <div id="dt-prog-row" class="dt-prog-row hidden">
+          <span id="dt-prog-cur" class="dt-prog-time">00:00</span>
+          <div id="dt-prog-bar" class="seg-bar seg-bar-prog"></div>
+          <span id="dt-prog-dur" class="dt-prog-time dt-prog-right">00:00</span>
+          <div class="clearfix"></div>
+        </div>
+
         <div class="vol-row vol-row-xl">
-          <span class="vol-lbl">MASTER VOL</span>
-          <div id="fl-master-bar" class="seg-bar seg-bar-xl"></div>
-          <span id="fl-master-val" class="vol-val vol-val-xl">--%</span>
+          <span class="vol-lbl">MASTER</span>
+          <div id="dt-master-bar" class="seg-bar seg-bar-xl"></div>
+          <span id="dt-master-val" class="vol-val vol-val-xl">--%</span>
+          <div class="clearfix"></div>
+        </div>
+
+        <div class="dt-media-controls">
+          <div class="ctrl-row">
+            <button id="btn-media-prev" type="button" class="ctrl-btn ctrl-3">&lt;&lt; PREV</button>
+            <button id="btn-media-play" type="button" class="ctrl-btn ctrl-3 ctrl-primary">PLAY / PAUSE</button>
+            <button id="btn-media-next" type="button" class="ctrl-btn ctrl-3 ctrl-last">NEXT &gt;&gt;</button>
+            <div class="clearfix"></div>
+          </div>
+          <div class="ctrl-row">
+            <button id="btn-vol-down" type="button" class="ctrl-btn ctrl-3">VOL -5%</button>
+            <button id="btn-vol-mute" type="button" class="ctrl-btn ctrl-3">MUTE</button>
+            <button id="btn-vol-up" type="button" class="ctrl-btn ctrl-3 ctrl-last">VOL +5%</button>
+            <div class="clearfix"></div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- FOLLOW: MIXER -->
-    <div id="fl-mixer" class="follow-pane hidden">
+    <!-- DETAIL 2: AUDIO MIXER -->
+    <div id="dt-mixer" class="detail-pane hidden">
       <div class="panel panel-full">
-        <div class="panel-hdr">
-          <span class="hdr-title">AUDIO MIXER [FOLLOW]</span>
-          <span id="fl-mixer-count" class="hdr-tag">0 APPS</span>
+        <div class="dt-hdr">
+          <span class="hdr-title dt-title">AUDIO MIXER</span>
+          <span id="dt-mixer-count" class="hdr-tag">0 APPS</span>
         </div>
-        <div id="fl-mixer-list" class="mixer-list mixer-list-lg"></div>
+
+        <!-- MASTER ROW -->
+        <div class="mx-ctrl-row mx-master-row">
+          <div class="mx-ctrl-info">
+            <span class="mx-ctrl-name">MASTER</span>
+            <div id="mx-master-bar" class="seg-bar seg-bar-mx"></div>
+            <span id="mx-master-val" class="mx-ctrl-val">--%</span>
+          </div>
+          <div class="mx-ctrl-btns">
+            <button id="btn-mx-master-dn" type="button" class="mx-btn">-5%</button>
+            <button id="btn-mx-master-up" type="button" class="mx-btn">+5%</button>
+            <button id="btn-mx-master-mute" type="button" class="mx-btn mx-btn-mute">MUTE</button>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+
+        <!-- PAGINATED APP SLOTS (4 FIXED SLOTS - ZERO JUMPING) -->
+        <div id="dt-mixer-slots" class="mx-slots"></div>
+
+        <!-- PAGINATION BAR -->
+        <div class="pager-bar">
+          <button id="btn-mx-prev" type="button" class="pager-btn">&lt;&lt; PREV PAGE</button>
+          <span id="dt-mixer-page" class="pager-lbl">PAGE 1 / 1</span>
+          <button id="btn-mx-next" type="button" class="pager-btn pager-right">NEXT PAGE &gt;&gt;</button>
+          <div class="clearfix"></div>
+        </div>
       </div>
     </div>
 
-    <!-- FOLLOW: MACROS -->
-    <div id="fl-macros" class="follow-pane hidden">
+    <!-- DETAIL 3: SYSTEM MONITOR -->
+    <div id="dt-system" class="detail-pane hidden">
       <div class="panel panel-full">
-        <div class="panel-hdr">
-          <span class="hdr-title">MACRO DECK [FOLLOW]</span>
-          <span id="fl-macro-ack" class="hdr-tag">READY</span>
-        </div>
-        <div id="fl-macros-pages" class="fl-macros-pages"></div>
-      </div>
-    </div>
-
-    <!-- FOLLOW: SYSTEM -->
-    <div id="fl-system" class="follow-pane hidden">
-      <div class="panel panel-full">
-        <div class="panel-hdr">
-          <span class="hdr-title">SYSTEM MONITOR [FOLLOW]</span>
-          <span id="fl-sys-up" class="hdr-tag">UP --</span>
+        <div class="dt-hdr">
+          <span class="hdr-title dt-title">SYSTEM MONITOR</span>
+          <span id="dt-sys-up" class="hdr-tag">UP --</span>
         </div>
         <div class="fl-sys-left">
           <div class="gauge-row gauge-row-lg">
             <span class="g-lbl">CPU</span>
-            <div id="fl-cpu-bar" class="seg-bar seg-bar-lg"></div>
-            <span id="fl-cpu-val" class="g-val">N/A</span>
+            <div id="dt-cpu-bar" class="seg-bar seg-bar-lg"></div>
+            <span id="dt-cpu-val" class="g-val">N/A</span>
           </div>
           <div class="gauge-row gauge-row-lg">
             <span class="g-lbl">GPU</span>
-            <div id="fl-gpu-bar" class="seg-bar seg-bar-lg"></div>
-            <span id="fl-gpu-val" class="g-val">N/A</span>
+            <div id="dt-gpu-bar" class="seg-bar seg-bar-lg"></div>
+            <span id="dt-gpu-val" class="g-val">N/A</span>
           </div>
           <div class="gauge-row gauge-row-lg">
             <span class="g-lbl">RAM</span>
-            <div id="fl-ram-bar" class="seg-bar seg-bar-lg"></div>
-            <span id="fl-ram-val" class="g-val">N/A</span>
+            <div id="dt-ram-bar" class="seg-bar seg-bar-lg"></div>
+            <span id="dt-ram-val" class="g-val">N/A</span>
           </div>
           <div class="gauge-row gauge-row-lg">
             <span class="g-lbl">DSK</span>
-            <div id="fl-dsk-bar" class="seg-bar seg-bar-lg"></div>
-            <span id="fl-dsk-val" class="g-val">N/A</span>
+            <div id="dt-dsk-bar" class="seg-bar seg-bar-lg"></div>
+            <span id="dt-dsk-val" class="g-val">N/A</span>
           </div>
           <div class="meta-line meta-line-lg">
-            <span id="fl-net-text">NET D:-- U:--</span>
-            <span id="fl-tmp-text" class="meta-right">TMP C:N/A G:N/A</span>
+            <span id="dt-net-text">NET D:-- U:--</span>
+            <span id="dt-tmp-text" class="meta-right">TMP C:N/A G:N/A</span>
           </div>
+          <div id="dt-sys-host" class="sys-host-box">HOST: --</div>
         </div>
         <div class="fl-sys-right">
           <div class="proc-hdr"><span>TOP PROCESSES</span><span class="proc-hdr-r">CPU / MEM</span></div>
-          <div id="fl-procs-list" class="procs-list procs-list-lg"></div>
+          <div id="dt-procs-list" class="procs-list procs-list-lg"></div>
         </div>
         <div class="clearfix"></div>
       </div>
     </div>
 
-    <!-- FOLLOW: HERMES -->
-    <div id="fl-hermes" class="follow-pane hidden">
+    <!-- DETAIL 4: MACROS -->
+    <div id="dt-macros" class="detail-pane hidden">
       <div class="panel panel-full">
-        <div class="panel-hdr">
-          <span class="hdr-title">HERMES AGENT [FOLLOW]</span>
-          <span class="hdr-tag tag-amber">PHASE 5 STANDBY</span>
+        <div class="dt-hdr">
+          <span class="hdr-title dt-title">MACRO DECK</span>
+          <span id="dt-macro-ack" class="hdr-tag">READY</span>
         </div>
-        <div class="fl-hermes-box">
-          <div class="fl-hermes-row">CODEX QUOTA &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: --</div>
-          <div class="fl-hermes-row">CLAUDE QUOTA &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: --</div>
-          <div class="fl-hermes-row">ANTIGRAVITY QUOTA &nbsp;: --</div>
-          <div class="fl-hermes-row">AGENTS / TASKS &nbsp;&nbsp;&nbsp;&nbsp;: STANDBY</div>
-          <div class="fl-hermes-note">INTERFACE RESERVED — NO LIVE INTEGRATION OR CREDENTIALS</div>
+
+        <div id="dt-macro-grid" class="macro-grid"></div>
+
+        <div class="pager-bar">
+          <button id="btn-mac-prev" type="button" class="pager-btn">&lt;&lt; PREV PAGE</button>
+          <span id="dt-macro-page" class="pager-lbl">PAGE 1 / 1</span>
+          <button id="btn-mac-next" type="button" class="pager-btn pager-right">NEXT PAGE &gt;&gt;</button>
+          <div class="clearfix"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- BOTTOM PASSIVE FOOTER -->
+  <!-- BOTTOM STATUS FOOTER -->
   <div id="footer">
     <span id="footer-host">HOST: --</span>
-    <span id="footer-hint" class="footer-right">FN+O:VIEW &nbsp;|&nbsp; FN+P:BLACKOUT &nbsp;|&nbsp; FN+I:INFO &nbsp;|&nbsp; READ-ONLY TERMINAL</span>
+    <span id="footer-toast" class="footer-right">READY</span>
+  </div>
+
+  <!-- DISRUPTIVE MACRO CONFIRMATION MODAL -->
+  <div id="modal-confirm" class="overlay hidden">
+    <div class="confirm-box">
+      <div class="confirm-title">CONFIRM ACTION</div>
+      <div id="confirm-label" class="confirm-sub">LOCK PC?</div>
+      <div class="confirm-btns">
+        <button id="btn-confirm-cancel" type="button" class="ctrl-btn confirm-btn">CANCEL</button>
+        <button id="btn-confirm-ok" type="button" class="ctrl-btn confirm-btn confirm-danger">CONFIRM</button>
+        <div class="clearfix"></div>
+      </div>
+    </div>
   </div>
 
   <!-- OFFLINE / RECOVERY OVERLAY -->
@@ -232,8 +289,10 @@
     </div>
   </div>
 
-  <!-- SOFTWARE BLACKOUT REST SCREEN (CONTROLLED BY CARDPUTER FN+P) -->
-  <div id="overlay-blackout" class="blackout hidden"></div>
+  <!-- SOFTWARE BLACKOUT REST SCREEN (SINGLE TAP TO WAKE) -->
+  <div id="overlay-blackout" class="blackout hidden">
+    <div class="blackout-hint">TAP SCREEN TO WAKE</div>
+  </div>
 
   <script src="/app.js"></script>
 </body>
