@@ -12,7 +12,6 @@ enum class Action : uint8_t {
     ModeMixer,
     ModeMacros,
     ModeSystem,
-    ModeHermes,
     NextMode,
     PrevMode,
 
@@ -49,6 +48,7 @@ enum class Action : uint8_t {
     DispOverview,
     DispToggleBlackout,
     DispToggleInfo,
+    DispToggleTheme,
     DispRefresh,
 };
 
@@ -90,6 +90,7 @@ inline Action mapKeyToAction(uint8_t baseKeyCode, bool fnHeld) {
             case 'h': return Action::DispOverview;
             case 'p': return Action::DispToggleBlackout;
             case 'i': return Action::DispToggleInfo;
+            case 'l': return Action::DispToggleTheme;
             case 'r': return Action::DispRefresh;
             case ',': return Action::PrevMode;
             case '/': return Action::NextMode;
@@ -99,7 +100,6 @@ inline Action mapKeyToAction(uint8_t baseKeyCode, bool fnHeld) {
             case '2': return Action::ModeMixer;
             case '3': return Action::ModeMacros;
             case '4': return Action::ModeSystem;
-            case '5': return Action::ModeHermes;
             default:  return Action::None;
         }
     }
@@ -109,7 +109,6 @@ inline Action mapKeyToAction(uint8_t baseKeyCode, bool fnHeld) {
         case '2':            return Action::ModeMixer;
         case '3':            return Action::ModeMacros;
         case '4':            return Action::ModeSystem;
-        case '5':            return Action::ModeHermes;
         case kCodeTab:       return Action::NextMode;
 
         case 'q':            return Action::VolumeDown;

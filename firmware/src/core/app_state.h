@@ -15,8 +15,7 @@ enum class AppMode : uint8_t {
     Mixer = 1,
     Macros = 2,
     System = 3,
-    Hermes = 4,
-    Count = 5,
+    Count = 4,
 };
 
 enum class DisplayPowerState : uint8_t {
@@ -41,7 +40,6 @@ inline const char* appModeName(AppMode mode) {
         case AppMode::Mixer:  return "MIXER";
         case AppMode::Macros: return "MACROS";
         case AppMode::System: return "SYSTEM";
-        case AppMode::Hermes: return "HERMES";
         default:              return "UNKNOWN";
     }
 }
@@ -52,7 +50,6 @@ inline const char* appModeTabLabel(AppMode mode) {
         case AppMode::Mixer:  return "2:MIX";
         case AppMode::Macros: return "3:MAC";
         case AppMode::System: return "4:SYS";
-        case AppMode::Hermes: return "5:HRM";
         default:              return "?:---";
     }
 }

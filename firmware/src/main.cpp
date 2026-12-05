@@ -380,7 +380,6 @@ void handleAction(const InputEvent& ev, uint32_t nowMs) {
         case Action::ModeMixer:  setMode(AppMode::Mixer);  break;
         case Action::ModeMacros: setMode(AppMode::Macros); break;
         case Action::ModeSystem: setMode(AppMode::System); break;
-        case Action::ModeHermes: setMode(AppMode::Hermes); break;
         case Action::NextMode:   cycleMode(+1);            break;
         case Action::PrevMode:   cycleMode(-1);            break;
 
@@ -405,7 +404,7 @@ void handleAction(const InputEvent& ev, uint32_t nowMs) {
 
         case Action::DispToggleMode:
             if (gState.companion.connected) {
-                gCompanion.sendDisplayCommand("toggle_mode");
+                gCompanion.sendDisplayCommand("toggle_view");
             } else {
                 setToast("NO COMPANION", true, nowMs);
             }
@@ -429,7 +428,16 @@ void handleAction(const InputEvent& ev, uint32_t nowMs) {
 
         case Action::DispToggleInfo:
             if (gState.companion.connected) {
-                gCompanion.sendDisplayCommand("toggle_info");
+                gCompanion.sendDisplayCommand("toggle_details");
+            } else {
+                setToast("NO COMPANION", true, nowMs);
+            }
+            break;
+
+        case Action::DispToggleTheme:
+            if (gState.companion.connected) {
+                gCompanion.sendDisplayCommand("toggle_theme");
+                setToast("TV:THEME", false, nowMs);
             } else {
                 setToast("NO COMPANION", true, nowMs);
             }

@@ -35,7 +35,7 @@ void Renderer::showBootSplash(const char* boardName) {
 
     canvas_.setTextSize(1);
     canvas_.setTextColor(theme::kAmberBright, theme::kBg);
-    canvas_.drawString("REMOTE DISPLAY // v0.5", kScreenWidth / 2, 64);
+    canvas_.drawString("CARDDECK // v0.6", kScreenWidth / 2, 64);
 
     drawSegmentedBar(canvas_, 52, 78, 17, 17, 6, 8, 2, theme::kGreenMid, theme::kGreenFaint);
 
@@ -63,7 +63,6 @@ void Renderer::render(const AppState& state, uint32_t nowMs) {
         case AppMode::Mixer:  drawMixerScreen(canvas_, state, nowMs);  break;
         case AppMode::Macros: drawMacrosScreen(canvas_, state, nowMs); break;
         case AppMode::System: drawSystemScreen(canvas_, state, nowMs); break;
-        case AppMode::Hermes: drawHermesScreen(canvas_, state, nowMs); break;
         default:              drawMediaScreen(canvas_, state, nowMs);  break;
     }
 
@@ -164,7 +163,7 @@ void Renderer::drawNavBar(const AppState& state) {
         canvas_.fillRect(0, theme::kNavBarTop, kScreenWidth, theme::kNavBarH, theme::kAmberDim);
         canvas_.setTextDatum(middle_center);
         canvas_.setTextColor(theme::kAmberBright, theme::kAmberDim);
-        canvas_.drawString("FN:[T]TX [O/P/I]TV [X]UNP [-/=]B", kScreenWidth / 2, theme::kNavBarTop + 8);
+        canvas_.drawString("FN:[T]TX [O/P/L]TV [X]UNP [-/=]B", kScreenWidth / 2, theme::kNavBarTop + 8);
         return;
     }
 
