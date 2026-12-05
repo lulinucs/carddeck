@@ -5,6 +5,8 @@
 
 namespace carddeck {
 
+constexpr uint8_t kMaxMixerApps = 10;
+
 enum class AppMode : uint8_t {
     Media = 0,
     Mixer = 1,
@@ -61,9 +63,44 @@ struct MediaDeckState {
     MediaPadId activePad = MediaPadId::None;
     uint32_t padFlashUntilMs = 0;
 
-    uint8_t meterPeak = 0;       // 0..18 segments for transient activity meter
+    uint8_t meterPeak = 0;       // 0..18 segments for HID-only transient activity
     bool meterAmber = false;
     uint32_t meterTriggerMs = 0;
+};
+
+struct CompanionMediaInfo {
+    char status[8] = "NONE";     // "PLAY", "PAUSE", "STOP", "NONE"
+    char title[32] = {0};
+    char artist[28] = {0};
+    char app[18] = {0};
+};
+
+struct MixerAppEntry {
+    char id[32] = {0};
+    char name[16] = {0};
+    int8_t volume = 0;           // 0..100
+    bool muted = false;
+    bool pinned = false;
+};
+
+struct MixerState {
+    int8_t masterVolume = -1;    // -1 = unavailable, 0..100 = real Windows %
+    bool masterMuted = false;
+
+    uint8_t appCount = 0;
+    MixerAppEntry apps[kMaxMixerApps];
+
+    // Channel 0 = MASTER, Channels 1..appCount = apps[index - 1]
+    uint8_t selectedChannel = 0;
+    uint8_t scrollOffset = 0;
+    char selectedAppId[32] = {0};
+};
+
+struct CompanionState {
+    bool connected = false;
+    uint32_t lastRxMs = 0;
+    CompanionMediaInfo now;
+    MixerState mixer;
 };
 
 struct DeviceStatus {
@@ -74,7 +111,7 @@ struct DeviceStatus {
     bool cdcConnected = false;
     BleConnectionState bleState = BleConnectionState::Off;
     uint8_t bleBondCount = 0;
-    bool companionConnected = false;  // Phase 3
+    bool companionConnected = false;
     uint8_t brightness = 180;
     DisplayPowerState powerState = DisplayPowerState::Active;
     uint32_t uptimeSec = 0;
@@ -93,6 +130,7 @@ struct AppState {
     uint32_t toastUntilMs = 0;
 
     MediaDeckState media;
+    CompanionState companion;
     DeviceStatus device;
 
     bool dirty = true;

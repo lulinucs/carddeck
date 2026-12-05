@@ -1,0 +1,179 @@
+"""Main background loop for the CardDeck Windows Companion service."""
+
+from __future__ import annotations
+
+import logging
+import signal
+import time
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from .audio_mixer import WindowsAudioMixer
+from .media_info import WindowsMediaInfo
+from .protocol import build_state_message
+from .serial_link import CardDeckSerialLink
+
+logger = logging.getLogger("carddeck.service")
+
+POLL_AUDIO_INTERVAL_S = 0.30
+POLL_MEDIA_INTERVAL_S = 0.75
+KEEPALIVE_PUSH_INTERVAL_S = 2.00
+RECONNECT_INTERVAL_S = 1.50
+LOOP_SLEEP_S = 0.025
+
+
+class CompanionService:
+    """Bridges Windows audio/media APIs and CardDeck over USB CDC."""
+
+    def __init__(self, explicit_port: str = "", config_dir: Optional[Path] = None) -> None:
+        if config_dir is None:
+            config_dir = Path(__file__).resolve().parents[2] / "config"
+        self._mixer = WindowsAudioMixer(config_dir / "mixer_favorites.json")
+        self._media = WindowsMediaInfo()
+        self._link = CardDeckSerialLink(explicit_port=explicit_port)
+        self._running = False
+
+        self._last_payload: Optional[bytes] = None
+        self._last_audio_poll = 0.0
+        self._last_media_poll = 0.0
+        self._last_push = 0.0
+        self._last_reconnect_try = 0.0
+
+        self._master_vol = -1
+        self._master_mute = False
+        self._apps: list[Dict[str, Any]] = []
+        self._now_playing: Dict[str, str] = {"st": "NONE", "title": "", "artist": "", "app": ""}
+
+    def _poll_audio(self) -> None:
+        self._master_vol, self._master_mute = self._mixer.get_master_state()
+        self._apps = self._mixer.list_apps()
+
+    def _poll_media(self) -> None:
+        self._now_playing = self._media.poll()
+
+    def _push_state(self, force: bool = False) -> None:
+        if not self._link.is_open:
+            return
+        payload = build_state_message(
+            self._master_vol,
+            self._master_mute,
+            self._now_playing,
+            self._apps,
+        )
+        now = time.monotonic()
+        if force or payload != self._last_payload or (now - self._last_push) >= KEEPALIVE_PUSH_INTERVAL_S:
+            if self._link.send_raw(payload):
+                self._last_payload = payload
+                self._last_push = now
+
+    def _handle_command(self, msg: Dict[str, Any]) -> None:
+        msg_type = msg.get("t")
+        logger.debug("RX <- %s", msg)
+
+        if msg_type == "hello":
+            fw = str(msg.get("fw", ""))
+            board = str(msg.get("board", ""))
+            if fw != self._link.device_fw or board != self._link.device_board:
+                self._link.device_fw = fw
+                self._link.device_board = board
+                logger.info("CardDeck handshake: board=%s fw=%s", board or "?", fw or "?")
+            self._poll_audio()
+            self._poll_media()
+            self._push_state(force=True)
+            return
+
+        if msg_type == "pong":
+            return
+
+        if msg_type == "refresh":
+            self._poll_audio()
+            self._poll_media()
+            self._push_state(force=True)
+            return
+
+        if msg_type == "master_vol":
+            delta = msg.get("delta")
+            if isinstance(delta, (int, float)) and -100 <= delta <= 100:
+                self._mixer.adjust_master_volume(int(delta))
+                self._poll_audio()
+                self._push_state(force=True)
+            return
+
+        if msg_type == "master_mute":
+            self._mixer.toggle_master_mute()
+            self._poll_audio()
+            self._push_state(force=True)
+            return
+
+        if msg_type == "app_vol":
+            app_id = msg.get("id")
+            delta = msg.get("delta")
+            if isinstance(app_id, str) and isinstance(delta, (int, float)) and -100 <= delta <= 100:
+                self._mixer.adjust_app_volume(app_id, int(delta))
+                self._poll_audio()
+                self._push_state(force=True)
+            return
+
+        if msg_type == "app_mute":
+            app_id = msg.get("id")
+            if isinstance(app_id, str):
+                self._mixer.toggle_app_mute(app_id)
+                self._poll_audio()
+                self._push_state(force=True)
+            return
+
+        if msg_type == "app_pin":
+            app_id = msg.get("id")
+            if isinstance(app_id, str):
+                pinned = self._mixer.toggle_app_pin(app_id)
+                logger.info("App %s %s", app_id, "pinned" if pinned else "unpinned")
+                self._poll_audio()
+                self._push_state(force=True)
+            return
+
+        logger.debug("Ignoring unsupported command type: %s", msg_type)
+
+    def run(self) -> None:
+        self._running = True
+        self._mixer.init_com()
+
+        def _stop(_signum: int, _frame: Any) -> None:
+            self._running = False
+
+        signal.signal(signal.SIGINT, _stop)
+        signal.signal(signal.SIGTERM, _stop)
+
+        logger.info("CardDeck Companion started (waiting for CardDeck USB CDC...)")
+
+        try:
+            while self._running:
+                now = time.monotonic()
+
+                if not self._link.is_open:
+                    if (now - self._last_reconnect_try) >= RECONNECT_INTERVAL_S:
+                        self._last_reconnect_try = now
+                        if self._link.connect():
+                            self._last_payload = None
+                            self._poll_audio()
+                            self._poll_media()
+                            self._push_state(force=True)
+                    time.sleep(0.15)
+                    continue
+
+                for msg in self._link.poll_messages():
+                    self._handle_command(msg)
+
+                if (now - self._last_audio_poll) >= POLL_AUDIO_INTERVAL_S:
+                    self._last_audio_poll = now
+                    self._poll_audio()
+
+                if (now - self._last_media_poll) >= POLL_MEDIA_INTERVAL_S:
+                    self._last_media_poll = now
+                    self._poll_media()
+
+                self._push_state(force=False)
+                time.sleep(LOOP_SLEEP_S)
+        finally:
+            self._link.close()
+            self._media.close()
+            logger.info("CardDeck Companion stopped.")

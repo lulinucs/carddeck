@@ -29,6 +29,8 @@ enum class Action : uint8_t {
     Confirm,
     NavUp,
     NavDown,
+    TogglePin,
+    Refresh,
 
     // Device utilities (Fn layer)
     BrightnessDown,
@@ -102,6 +104,10 @@ inline Action mapKeyToAction(uint8_t baseKeyCode, bool fnHeld) {
         case '`':            return Action::Back;
         case kCodeBackspace: return Action::Back;
         case kCodeEnter:     return Action::Confirm;
+        case ';':            return Action::NavUp;
+        case '.':            return Action::NavDown;
+        case 'f':            return Action::TogglePin;
+        case 'r':            return Action::Refresh;
 
         default:             return Action::None;
     }

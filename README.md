@@ -2,38 +2,51 @@
 
 Central física de controle multimídia, mixer de áudio, macros e monitoramento para **M5Stack Cardputer (ESP32-S3)**, com interface inspirada em equipamentos eletrônicos vintage e terminais fósforo-verde/âmbar (240 × 135 px).
 
-## Estado Atual — Fase 2 (Wireless / BLE HID — `v0.2.0`)
+## Estado Atual — Fase 3 (Audio Mixer & Companion — `v0.3.0`)
 
-- **Fase 1 (CardDeck Core) validada fisicamente** e **Fase 2 (Wireless) gravada** no M5Stack Cardputer (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash).
+- **Fases 1 e 2 validadas fisicamente** e **Fase 3 (`v0.3.0`) gravada e conectada ao serviço companion** no M5Stack Cardputer (`M5Cardputer` original, ESP32-S3 QFN56 rev v0.2, 8 MB Flash).
 - **Backup integral de fábrica (8 MB)** salvo localmente e validado por SHA-256 + `esptool verify_flash` (instruções em [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)).
-- **Seleção explícita de transporte (USB HID vs Bluetooth LE HID):**
-  - `USB HID` (padrão): dispositivo composto (`HID Consumer Control` + `HID Keyboard` + `USB CDC`) sem drivers adicionais; advertising BLE desligado para evitar comandos duplicados e economizar bateria.
-  - `BLE HID` (`Fn + T` ou `Fn + B`): perfil HOGP seguro (`CardDeck`) com Consumer Control + Keyboard + Battery Service (`0x180F`), bonding persistente (IRK/LTK) para reconexão automática no Windows e remoção de pareamentos via `Fn + X` (confirmação em 2 passos). Em modo BLE, comandos USB HID ficam silenciados mesmo carregando no cabo.
-- **Persistência em NVS (`Preferences`):** transporte ativo e nível de brilho são salvos na flash e restaurados automaticamente ao reiniciar.
-- **Cinco modos navegáveis** com identidade visual retrô em sprite double-buffered (`M5Canvas`, zero flicker):
-  - `1: MEDIA` — controle multimídia via USB HID ou BLE HID, medidor de saída e feedback imediato
-  - `2: MIXER` — interface reservada (Fase 3 — requer serviço companion)
-  - `3: MACROS` — grade reservada (Fase 4 — requer configuração local/companion)
-  - `4: SYSTEM` — telemetria do PC marcada como `N/A` (Fase 4) + **diagnósticos reais ao vivo** (placa, bateria %/mV, transporte ativo, estado BLE + contagem de bonds, brilho e uptime)
+- **Serviço Companion para Windows (`companion/`):**
+  - Python leve com ambiente virtual isolado (`pycaw`, `pyserial`, `winrt-Windows.Media.Control`).
+  - Comunicação bidirecional versionada **NDJSON v1** sobre USB CDC ([docs/PROTOCOL.md](docs/PROTOCOL.md)), com autodetecção da porta (`VID_303A&PID_1001&MI_01`), reconexão automática e timeout de segurança (6 s).
+  - Volume geral real + lista dinâmica de aplicativos com sessões de áudio no Windows (agrupados por processo) + favoritos fixáveis em [config/mixer_favorites.json](config/mixer_favorites.json) + metadados reais de reprodução (Windows SMTC).
+- **Seleção explícita de transporte HID (`Fn + T` ou `Fn + B`):**
+  - `USB HID` (padrão) ou `BLE HID` (`CardDeck`, bonding seguro com reconexão automática e remoção via `Fn + X` 2×), sem duplicação de comandos.
+- **Cinco modos navegáveis** (sprite double-buffered 240 × 135, verde fósforo + âmbar):
+  - `1: MEDIA` — controle multimídia HID + **volume real do Windows** + **música, artista, app e estado de reprodução ao vivo** (quando conectado ao companion)
+  - `2: MIXER` — **mixer interativo ao vivo** do volume geral e de cada aplicativo do Windows, com barras segmentadas, porcentagens reais, mute individual e favoritos fixados (`*`)
+  - `3: MACROS` — grade reservada (Fase 4 — requer configuração local)
+  - `4: SYSTEM` — telemetria do PC marcada como `N/A` (Fase 4) + diagnósticos reais ao vivo do Cardputer (`HW`, bateria, transporte, BLE bonds, `PC:OK/--`, brilho e uptime)
   - `5: HERMES` — painel reservado em standby (Fase 5 — sem credenciais ou dados fictícios)
-- **Energia para uso em mesa:** ajuste de brilho persistido, redução automática após 90 s, suspensão da tela após 5 min e despertar instantâneo sem disparar comandos acidentais.
 
-## Mapa de Teclas (Fase 2)
+## Mapa de Teclas (Fase 3)
 
 | Tecla | Função |
 | --- | --- |
 | `1` – `5` | Alterna entre `MEDIA`, `MIXER`, `MACROS`, `SYSTEM` e `HERMES` |
 | `Tab` / `Fn + ,` / `Fn + /` | Próximo / modo anterior |
-| `Q` / `W` | Diminuir / aumentar volume (com repetição controlada ao segurar) |
-| `A` / `D` | Faixa anterior / próxima faixa |
+| `Q` / `W` | Volume - / + (em `MEDIA`: HID geral com repetição; em `MIXER`: volume real do canal selecionado) |
+| `A` / `D` | Em `MEDIA`: faixa anterior / próxima; em `MIXER`: sobe / desce na lista de apps |
+| `;` / `.` (ou `Fn + ;` / `Fn + .`) | Sobe / desce seleção na lista do `MIXER` |
 | `Espaço` | Play / Pause |
-| `M` | Mute / Unmute |
+| `M` | Mute / Unmute (em `MEDIA`: geral; em `MIXER`: canal selecionado) |
+| `F` (ou `Enter` no `MIXER`) | Fixar / desfixar aplicativo favorito (`*`) no topo do mixer |
+| `R` | Forçar sincronização imediata com o companion |
 | `` ` `` (Esc) / `Fn + \`` / `Del` | Voltar para `MEDIA` |
-| `Enter` | Confirmar / verificar status |
-| `Fn + T` (ou `Fn + B`) | Alternar transporte ativo (`USB` ↔ `BLE`, salvo na NVS) |
+| `Fn + T` (ou `Fn + B`) | Alternar transporte HID ativo (`USB` ↔ `BLE`, salvo na NVS) |
 | `Fn + X` (2× em até 4 s) | Remover todos os pareamentos BLE salvos |
 | `Fn + -` / `Fn + =` (ou `Fn + [` / `]`) | Diminuir / aumentar brilho da tela (salvo na NVS) |
 | Botão lateral `G0` | Desperta a tela ou alterna entre `MEDIA` e `SYSTEM` |
+
+## Serviço Companion (Windows)
+
+```powershell
+# Executar em primeiro plano (ver logs):
+.\companion\run.ps1
+
+# Executar discretamente em segundo plano:
+.\companion\run.ps1 -Background
+```
 
 ## Estrutura do Repositório
 
@@ -68,7 +81,7 @@ cd firmware
 ## Roadmap
 
 - **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
-- **Fase 2 — Wireless:** implementada e gravada (`v0.2.0` — aguardando validação física de pareamento/reconexão BLE).
-- **Fase 3 — Audio Mixer:** serviço companion em Python (`pycaw` + `pyserial`), protocolo versionado, volume real e mixer por aplicativo.
+- **Fase 2 — Wireless:** concluída e validada fisicamente.
+- **Fase 3 — Audio Mixer:** implementada, gravada e handshake USB CDC validado (`v0.3.0` — aguardando validação física do mixer/now-playing).
 - **Fase 4 — Macros e System Monitor:** macros por arquivo de configuração local e telemetria real (`psutil`).
 - **Fase 5 — Hermes:** integração com painel de agentes, cotas e notificações.

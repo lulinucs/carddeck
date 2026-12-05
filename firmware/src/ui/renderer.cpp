@@ -35,12 +35,12 @@ void Renderer::showBootSplash(const char* boardName) {
 
     canvas_.setTextSize(1);
     canvas_.setTextColor(theme::kAmberBright, theme::kBg);
-    canvas_.drawString("WIRELESS DECK // PHASE 2", kScreenWidth / 2, 64);
+    canvas_.drawString("AUDIO MIXER // PHASE 3", kScreenWidth / 2, 64);
 
     drawSegmentedBar(canvas_, 52, 78, 17, 17, 6, 8, 2, theme::kGreenMid, theme::kGreenFaint);
 
     char hwLine[40];
-    std::snprintf(hwLine, sizeof(hwLine), "%s | v%s | USB + BLE HID", boardName, CARDDECK_VERSION);
+    std::snprintf(hwLine, sizeof(hwLine), "%s | v%s | HID + CDC", boardName, CARDDECK_VERSION);
     canvas_.setTextColor(theme::kGreenMid, theme::kBg);
     canvas_.drawString(hwLine, kScreenWidth / 2, 102);
 
@@ -99,7 +99,7 @@ void Renderer::drawTopBar(const AppState& state, uint32_t nowMs) {
     canvas_.setTextColor(badgeText, theme::kPanelBg);
     canvas_.drawString(badgeLabel, 81, 8);
 
-    // Toast or Fn badge in center slot
+    // Toast, Fn badge, or live Companion badge in center slot
     if (state.fnHeld) {
         canvas_.fillRect(108, 2, 22, 12, theme::kAmberBright);
         canvas_.setTextDatum(middle_center);
@@ -110,6 +110,12 @@ void Renderer::drawTopBar(const AppState& state, uint32_t nowMs) {
         canvas_.setTextDatum(middle_left);
         canvas_.setTextColor(tc, theme::kBarBg);
         canvas_.drawString(state.toastText, 108, 8);
+    } else if (state.companion.connected) {
+        canvas_.fillRect(108, 2, 42, 12, theme::kPanelBg);
+        canvas_.drawRect(108, 2, 42, 12, theme::kGreenMid);
+        canvas_.setTextDatum(middle_center);
+        canvas_.setTextColor(theme::kGreenBright, theme::kPanelBg);
+        canvas_.drawString("PC:OK", 129, 8);
     }
 
     // Battery icon + percentage on right

@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "comms/ble_hid.h"
+#include "comms/companion_link.h"
 #include "comms/transport.h"
 #include "comms/usb_hid.h"
 #include "core/app_state.h"
@@ -18,10 +19,14 @@ using namespace carddeck;
 
 constexpr uint32_t kUnpairConfirmWindowMs = 4000;
 constexpr uint32_t kBrightnessSaveDelayMs = 1500;
+constexpr uint8_t kMixerVisibleRows = 4;
+constexpr int8_t kMasterVolStep = 4;
+constexpr int8_t kAppVolStep = 5;
 
 BoardHardware gBoard;
 UsbHidTransport gUsbHid;
 BleHidTransport gBleHid;
+CompanionLink gCompanion;
 ConfigStorage gStorage;
 KeyboardController gKeyboard;
 ui::Renderer gRenderer;
@@ -42,6 +47,9 @@ void setToast(const char* text, bool amber, uint32_t nowMs) {
 void setMode(AppMode mode) {
     if (gState.mode != mode) {
         gState.mode = mode;
+        if (mode == AppMode::Mixer && gState.companion.connected) {
+            gCompanion.sendRefresh();
+        }
         gState.dirty = true;
     }
 }
@@ -81,6 +89,7 @@ void syncWirelessStatus() {
     gState.device.cdcConnected = gUsbHid.isCdcConnected();
     gState.device.bleState = gBleHid.state();
     gState.device.bleBondCount = gBleHid.bondCount();
+    gState.device.companionConnected = gState.companion.connected;
 }
 
 void setActiveTransport(TransportType next, bool persist, uint32_t nowMs) {
@@ -139,6 +148,102 @@ void executeMediaCommand(MediaCommand cmd, uint32_t nowMs) {
     gState.dirty = true;
 }
 
+void moveMixerSelection(int8_t delta) {
+    MixerState& mix = gState.companion.mixer;
+    const uint8_t totalChannels = static_cast<uint8_t>(1 + mix.appCount);
+    if (totalChannels == 0) {
+        return;
+    }
+
+    int16_t next = static_cast<int16_t>(mix.selectedChannel) + delta;
+    if (next < 0) next = 0;
+    if (next >= totalChannels) next = totalChannels - 1;
+    mix.selectedChannel = static_cast<uint8_t>(next);
+
+    if (mix.selectedChannel > 0) {
+        std::snprintf(mix.selectedAppId,
+                      sizeof(mix.selectedAppId),
+                      "%s",
+                      mix.apps[mix.selectedChannel - 1].id);
+    } else {
+        mix.selectedAppId[0] = '\0';
+    }
+
+    if (mix.selectedChannel < mix.scrollOffset) {
+        mix.scrollOffset = mix.selectedChannel;
+    } else if (mix.selectedChannel >= mix.scrollOffset + kMixerVisibleRows) {
+        mix.scrollOffset = static_cast<uint8_t>(mix.selectedChannel - kMixerVisibleRows + 1);
+    }
+    gState.dirty = true;
+}
+
+bool handleMixerAction(const InputEvent& ev, uint32_t nowMs) {
+    if (!gState.companion.connected) {
+        return false;
+    }
+
+    MixerState& mix = gState.companion.mixer;
+    const bool isMaster = (mix.selectedChannel == 0);
+    const char* appId = (!isMaster && (mix.selectedChannel - 1) < mix.appCount)
+                            ? mix.apps[mix.selectedChannel - 1].id
+                            : "";
+
+    switch (ev.action) {
+        case Action::NavUp:
+        case Action::PrevTrack:
+            moveMixerSelection(-1);
+            return true;
+
+        case Action::NavDown:
+        case Action::NextTrack:
+            moveMixerSelection(+1);
+            return true;
+
+        case Action::VolumeDown:
+            if (isMaster) {
+                gCompanion.sendMasterVolumeDelta(-kMasterVolStep);
+            } else if (appId[0] != '\0') {
+                gCompanion.sendAppVolumeDelta(appId, -kAppVolStep);
+            }
+            return true;
+
+        case Action::VolumeUp:
+            if (isMaster) {
+                gCompanion.sendMasterVolumeDelta(+kMasterVolStep);
+            } else if (appId[0] != '\0') {
+                gCompanion.sendAppVolumeDelta(appId, +kAppVolStep);
+            }
+            return true;
+
+        case Action::Mute:
+            if (isMaster) {
+                gCompanion.sendMasterMuteToggle();
+            } else if (appId[0] != '\0') {
+                gCompanion.sendAppMuteToggle(appId);
+            }
+            return true;
+
+        case Action::TogglePin:
+        case Action::Confirm:
+            if (!isMaster && appId[0] != '\0') {
+                const bool wasPinned = mix.apps[mix.selectedChannel - 1].pinned;
+                gCompanion.sendAppPinToggle(appId);
+                setToast(wasPinned ? "UNPINNED" : "PINNED *", false, nowMs);
+            } else {
+                setToast("MASTER FIXED", false, nowMs);
+            }
+            return true;
+
+        case Action::Refresh:
+            gCompanion.sendRefresh();
+            setToast("SYNCING...", false, nowMs);
+            return true;
+
+        default:
+            return false;
+    }
+}
+
 void handleClearBleBonds(uint32_t nowMs) {
     if (gState.unpairConfirmUntilMs != 0 && nowMs < gState.unpairConfirmUntilMs) {
         gState.unpairConfirmUntilMs = 0;
@@ -159,10 +264,14 @@ void handleAction(const InputEvent& ev, uint32_t nowMs) {
         return;
     }
 
-    // Any other action cancels a pending unpair confirmation
     if (ev.action != Action::ClearBleBonds && gState.unpairConfirmUntilMs != 0) {
         gState.unpairConfirmUntilMs = 0;
         gState.dirty = true;
+    }
+
+    // Mode-scoped actions for live Mixer screen take priority over HID media keys
+    if (gState.mode == AppMode::Mixer && handleMixerAction(ev, nowMs)) {
+        return;
     }
 
     switch (ev.action) {
@@ -191,6 +300,13 @@ void handleAction(const InputEvent& ev, uint32_t nowMs) {
 
         case Action::ClearBleBonds:
             handleClearBleBonds(nowMs);
+            break;
+
+        case Action::Refresh:
+            if (gState.companion.connected) {
+                gCompanion.sendRefresh();
+                setToast("SYNCING...", false, nowMs);
+            }
             break;
 
         case Action::Back:
@@ -255,7 +371,7 @@ bool needsAnimationRefresh(uint32_t nowMs) {
         if (gState.media.padFlashUntilMs != 0 && nowMs <= gState.media.padFlashUntilMs + 60) {
             return true;
         }
-        if (gState.media.meterPeak > 0 &&
+        if (!gState.companion.connected && gState.media.meterPeak > 0 &&
             (nowMs - gState.media.meterTriggerMs) <= kMeterDecayDurationMs + 60) {
             return true;
         }
@@ -274,7 +390,6 @@ void setup() {
     gBoard.begin(gState.device);
     gUsbHid.begin();
 
-    // Restore persisted user preferences (active transport & brightness)
     PersistedConfig persisted;
     gStorage.load(persisted);
     gBoard.setBrightness(gState.device, persisted.brightness);
@@ -285,7 +400,6 @@ void setup() {
 
     gRenderer.showBootSplash(gState.device.boardName);
 
-    // Activate BLE immediately if BLE was the persisted transport
     if (gState.activeTransport == TransportType::BleHid) {
         gBleHid.setEnabled(true);
         if (gState.device.batteryPercent >= 0) {
@@ -295,17 +409,12 @@ void setup() {
 
     delay(550);
 
+    gCompanion.begin(gState.device.boardName);
+
     const uint32_t nowMs = millis();
     gState.lastInputMs = nowMs;
     syncWirelessStatus();
     gState.dirty = true;
-
-    Serial.printf("[CardDeck] v%s ready | board=%s | tx=%s | usb=%d | ble=%s\r\n",
-                  CARDDECK_VERSION,
-                  gState.device.boardName,
-                  transportName(gState.activeTransport),
-                  gState.device.usbMounted ? 1 : 0,
-                  bleStateLabel(gState.device.bleState));
 
     gRenderer.render(gState, nowMs);
     gState.dirty = false;
@@ -316,12 +425,17 @@ void loop() {
     gBoard.update();
     gBleHid.update(nowMs);
 
-    // 1. Poll physical matrix keyboard
+    // 1. Poll bidirectional companion serial protocol (non-blocking)
+    if (gCompanion.update(gState, nowMs)) {
+        gState.dirty = true;
+    }
+
+    // 2. Poll physical matrix keyboard
     InputEvent events[KeyboardController::kMaxEventsPerPoll];
     bool anyPress = false;
     const uint8_t count = gKeyboard.poll(nowMs, events, KeyboardController::kMaxEventsPerPoll, anyPress);
 
-    // 2. Wake-on-input without firing accidental commands/macros
+    // 3. Wake-on-input without firing accidental commands/macros
     const bool sideClicked = gBoard.wasSideButtonClicked();
     if (anyPress || sideClicked) {
         gState.lastInputMs = nowMs;
@@ -338,13 +452,11 @@ void loop() {
         setMode(gState.mode == AppMode::System ? AppMode::Media : AppMode::System);
     }
 
-    // Track Fn visual state
     if (gState.fnHeld != gKeyboard.isFnHeld()) {
         gState.fnHeld = gKeyboard.isFnHeld();
         gState.dirty = true;
     }
 
-    // Dispatch debounced key actions
     for (uint8_t i = 0; i < count; ++i) {
         if (events[i].action != Action::None) {
             gState.lastInputMs = nowMs;
@@ -352,13 +464,12 @@ void loop() {
         }
     }
 
-    // Debounced NVS save for brightness changes
     if (gBrightnessDirty && (nowMs - gBrightnessChangedMs) >= kBrightnessSaveDelayMs) {
         gBrightnessDirty = false;
         gStorage.saveBrightness(gState.device.brightness);
     }
 
-    // 3. Periodic hardware & wireless status polling (1 Hz)
+    // 4. Periodic hardware & wireless status polling (1 Hz)
     if ((nowMs - gLastStatusPollMs) >= kStatusPollIntervalMs) {
         gLastStatusPollMs = nowMs;
         const bool prevMounted = gState.device.usbMounted;
@@ -384,7 +495,7 @@ void loop() {
         }
     }
 
-    // 4. Lightweight animation/decay refresh
+    // 5. Lightweight animation/decay refresh
     if (!gState.dirty && (nowMs - gLastAnimFrameMs) >= kAnimFrameIntervalMs &&
         needsAnimationRefresh(nowMs)) {
         if (gState.toastText[0] != '\0' && nowMs >= gState.toastUntilMs) {
@@ -396,7 +507,7 @@ void loop() {
         gState.dirty = true;
     }
 
-    // 5. Render sprite only when needed
+    // 6. Render sprite only when needed
     if (gState.dirty) {
         gLastAnimFrameMs = nowMs;
         gRenderer.render(gState, nowMs);
