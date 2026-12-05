@@ -388,6 +388,12 @@ class RemoteDisplayTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(body["state"]["display"]["theme"], "light")
 
+        # Verify session cookie survives a fresh DisplayAuthManager (companion restart)
+        restarted_auth = DisplayAuthManager(self.cfg_dir)
+        sid_val = cookie_pair.split("=", 1)[1]
+        self.assertTrue(restarted_auth.verify_session(sid_val))
+        self.assertNotEqual(sid_val, restarted_auth.token)  # Raw token never leaked into cookie
+
         # Verify persistence across fresh SharedDisplayState load
         reloaded = SharedDisplayState(os_name="windows", config_dir=self.cfg_dir)
         self.assertEqual(reloaded.get_state_payload()["display"]["theme"], "light")

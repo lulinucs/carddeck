@@ -7,6 +7,7 @@ directly against the local OS backend — completely independent of Cardputer/Bl
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import ipaddress
 import json
@@ -108,7 +109,14 @@ class DisplayAuthManager:
         self._lock = threading.Lock()
         self._token_path = (config_dir / "remote_token.local.json") if config_dir else None
         self._token = self._load_or_create_token()
-        self._sessions: Dict[str, Tuple[str, float]] = {}  # sid -> (client_ip, created_ts)
+        # Deterministic HMAC-derived HttpOnly session value so provisioned tablets stay
+        # authenticated seamlessly across companion restarts & PC reboots without exposing
+        # the raw token or requiring a manual reload.
+        self._session_mac = hmac.new(
+            self._token.encode("utf-8"),
+            b"carddeck-web-session-v1",
+            hashlib.sha256,
+        ).hexdigest()
         self._buckets: Dict[str, Tuple[float, float]] = {}  # client_ip -> (tokens, last_ts)
 
     @property
@@ -144,22 +152,12 @@ class DisplayAuthManager:
         return hmac.compare_digest(candidate.strip(), self._token)
 
     def create_session(self, client_ip: str) -> str:
-        sid = secrets.token_hex(20)
-        now = time.monotonic()
-        with self._lock:
-            # Cap stored sessions so memory stays bounded
-            if len(self._sessions) > 32:
-                oldest = sorted(self._sessions.items(), key=lambda kv: kv[1][1])[:16]
-                for old_sid, _ in oldest:
-                    self._sessions.pop(old_sid, None)
-            self._sessions[sid] = (client_ip, now)
-        return sid
+        return self._session_mac
 
     def verify_session(self, sid: str) -> bool:
         if not sid:
             return False
-        with self._lock:
-            return sid in self._sessions
+        return hmac.compare_digest(sid.strip(), self._session_mac)
 
     def check_rate_limit(self, client_ip: str) -> bool:
         now = time.monotonic()
