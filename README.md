@@ -2,38 +2,39 @@
 
 Central física **multiplataforma (Windows e Linux / Pop!_OS 24.04)** de controle multimídia, mixer de áudio, macros e monitoramento para **M5Stack Cardputer (ESP32-S3)**, com firmware único agnóstico de SO e interface retrô fósforo-verde/âmbar (240 × 135 px).
 
-## Estado Atual — Fase 3 validada + Arquitetura Multiplataforma (`v0.3.0`)
+## Estado Atual — Fase 4 (Macros + System Monitor — `v0.4.0`)
 
-- **Fases 1, 2 e 3 validadas fisicamente** no M5Stack Cardputer (`M5Cardputer` original, ESP32-S3 QFN56 rev v0.2, 8 MB Flash).
+- **Fases 1, 2 e 3 validadas fisicamente** e **Fase 4 (`v0.4.0`) gravada e rodando ao vivo** no M5Stack Cardputer (`M5Cardputer` original, ESP32-S3 QFN56 rev v0.2, 8 MB Flash).
 - **Backup integral de fábrica (8 MB)** salvo localmente e validado por SHA-256 + `esptool verify_flash` (instruções em [docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)).
 - **Firmware único independente de SO (`firmware/`):**
   - Comunicação HID padrão (**USB HID** e **Bluetooth LE HID**) e protocolo bidirecional **NDJSON v1** idêntico entre Windows e Linux ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
 - **Serviço Companion multiplataforma (`companion/`):**
-  - Camada comum (protocolo v1, descoberta/reconexão serial USB CDC Windows + Linux, loop de serviço e favoritos) + backends por SO com detecção automática ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
-  - **Backend Windows (ativo):** `pycaw` para volume geral + mixer por aplicativo, `winrt-Windows.Media.Control` (SMTC) para Now Playing.
-  - **Backend Linux / Pop!_OS 24.04 (arquitetura pronta):** detecção de sessão Wayland/X11 e contratos preparados para PipeWire/PulseAudio, MPRIS via D-Bus, `psutil`/`lm-sensors`/GPU e macros compatíveis com Wayland e X11.
+  - Camada comum + backends por SO com detecção automática ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+  - **Backend Windows (completo Fases 3+4):** `pycaw` (áudio + mic mute), WinRT `SMTC` (Now Playing), Win32 macros autorizadas em [config/macros.json](config/macros.json) (com hot-reload, zero execução arbitrária) e telemetria real (`psutil` + `nvidia-smi`).
+  - **Backend Linux / Pop!_OS 24.04 (arquitetura pronta — Fase 4B):** detecção de sessão Wayland/X11 e contratos preparados para PipeWire/PulseAudio, MPRIS D-Bus, `psutil`/`lm-sensors`/GPU e macros compatíveis com Wayland/X11.
 - **Seleção explícita de transporte HID (`Fn + T` ou `Fn + B`):**
   - `USB HID` (padrão) ou `BLE HID` (`CardDeck`, bonding seguro com reconexão automática e remoção via `Fn + X` 2×), sem duplicação de comandos.
 - **Cinco modos navegáveis** (sprite double-buffered 240 × 135, verde fósforo + âmbar):
-  - `1: MEDIA` — controle multimídia HID + **volume real do sistema** + **música, artista, app e estado de reprodução ao vivo** (quando conectado ao companion)
-  - `2: MIXER` — **mixer interativo ao vivo** do volume geral e de cada aplicativo com áudio ativo, com barras segmentadas, porcentagens reais, mute individual e favoritos fixados (`*`)
-  - `3: MACROS` — grade reservada (Fase 4 — requer configuração local)
-  - `4: SYSTEM` — telemetria do host marcada como `N/A` (Fase 4) + diagnósticos reais ao vivo do Cardputer (`HW`, bateria, transporte, BLE bonds, `PC:OK/--`, brilho e uptime)
+  - `1: MEDIA` — controle multimídia HID + volume real + música, artista, app e estado de reprodução ao vivo
+  - `2: MIXER` — mixer interativo ao vivo do volume geral e por aplicativo com mute individual e favoritos fixados (`*`)
+  - `3: MACROS` — **Stream Deck 2×3 multi-página** personalizável em [config/macros.json](config/macros.json) sem recompilar (gatilhos diretos `Q/W/E` e `A/S/D`, troca de páginas `[`/`]`/`Espaço`, confirmação ao vivo)
+  - `4: SYSTEM` — **monitor de sistema ao vivo em 2 subpáginas** (`1/2`: medidores CPU/GPU/RAM/Disco + Temp/Rede/Uptime; `2/2`: Top 4 processos + diagnósticos reais do Cardputer; `A/D/Espaço` alterna)
   - `5: HERMES` — painel reservado em standby (Fase 5 — sem credenciais ou dados fictícios)
 
-## Mapa de Teclas (Fase 3)
+## Mapa de Teclas (Fase 4)
 
 | Tecla | Função |
 | --- | --- |
 | `1` – `5` | Alterna entre `MEDIA`, `MIXER`, `MACROS`, `SYSTEM` e `HERMES` |
 | `Tab` / `Fn + ,` / `Fn + /` | Próximo / modo anterior |
-| `Q` / `W` | Volume - / + (em `MEDIA`: HID geral com repetição; em `MIXER`: volume real do canal selecionado) |
-| `A` / `D` | Em `MEDIA`: faixa anterior / próxima; em `MIXER`: sobe / desce na lista de apps |
-| `;` / `.` (ou `Fn + ;` / `Fn + .`) | Sobe / desce seleção na lista do `MIXER` |
-| `Espaço` | Play / Pause |
+| `Q` / `W` | `MEDIA`: volume HID (repetição); `MIXER`: volume do canal; `MACROS`: slots `01`/`02` |
+| `E` / `S` | `MACROS`: slots `03` / `05` |
+| `A` / `D` | `MEDIA`: faixa ant/próx; `MIXER`: seleção; `MACROS`: slots `04`/`06`; `SYSTEM`: subpágina `1/2`↔`2/2` |
+| `;` / `.` (ou `[` / `]`) | `MIXER`: seleção; `MACROS`: página anterior / próxima; `SYSTEM`: alternar subpágina |
+| `Espaço` | `MEDIA`: Play/Pause; `MACROS`: próxima página; `SYSTEM`: alternar subpágina |
 | `M` | Mute / Unmute (em `MEDIA`: geral; em `MIXER`: canal selecionado) |
 | `F` (ou `Enter` no `MIXER`) | Fixar / desfixar aplicativo favorito (`*`) no topo do mixer |
-| `R` | Forçar sincronização imediata com o companion |
+| `R` | Recarregar / sincronizar estado e macros com o companion |
 | `` ` `` (Esc) / `Fn + \`` / `Del` | Voltar para `MEDIA` |
 | `Fn + T` (ou `Fn + B`) | Alternar transporte HID ativo (`USB` ↔ `BLE`, salvo na NVS) |
 | `Fn + X` (2× em até 4 s) | Remover todos os pareamentos BLE salvos |
@@ -95,7 +96,7 @@ cd firmware
 
 - **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
 - **Fase 2 — Wireless (BLE HID):** concluída e validada fisicamente.
-- **Fase 3 — Audio Mixer & Companion (Windows) + Arquitetura Multiplataforma:** concluída e validada fisicamente (`v0.3.0`).
-- **Fase 4 — Macros e System Monitor (Windows):** macros autorizadas via arquivo de configuração local (múltiplas páginas) e telemetria real (`psutil` + sensores/GPU disponíveis), sobre a interface de backends multiplataforma.
+- **Fase 3 — Audio Mixer & Companion + Arquitetura Multiplataforma:** concluída e validada fisicamente.
+- **Fase 4 — Macros e System Monitor (Windows):** implementada, gravada e conectada ao vivo (`v0.4.0` — aguardando validação física de macros e telemetria).
 - **Fase 4B — Backend Linux (Pop!_OS 24.04 / Wayland & X11):** implementação completa de `backends/linux/` (PipeWire/PulseAudio, MPRIS D-Bus, `psutil` + `lm-sensors` + GPU e macros respeitando Wayland/X11), mantendo o mesmo protocolo v1 e firmware único.
 - **Fase 5 — Hermes:** integração com painel de agentes, cotas e notificações.

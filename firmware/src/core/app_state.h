@@ -6,6 +6,9 @@
 namespace carddeck {
 
 constexpr uint8_t kMaxMixerApps = 10;
+constexpr uint8_t kMaxMacroPages = 4;
+constexpr uint8_t kMaxMacrosPerPage = 6;
+constexpr uint8_t kMaxTopProcesses = 4;
 
 enum class AppMode : uint8_t {
     Media = 0,
@@ -63,13 +66,13 @@ struct MediaDeckState {
     MediaPadId activePad = MediaPadId::None;
     uint32_t padFlashUntilMs = 0;
 
-    uint8_t meterPeak = 0;       // 0..18 segments for HID-only transient activity
+    uint8_t meterPeak = 0;
     bool meterAmber = false;
     uint32_t meterTriggerMs = 0;
 };
 
 struct CompanionMediaInfo {
-    char status[8] = "NONE";     // "PLAY", "PAUSE", "STOP", "NONE"
+    char status[8] = "NONE";
     char title[32] = {0};
     char artist[28] = {0};
     char app[18] = {0};
@@ -78,22 +81,72 @@ struct CompanionMediaInfo {
 struct MixerAppEntry {
     char id[32] = {0};
     char name[16] = {0};
-    int8_t volume = 0;           // 0..100
+    int8_t volume = 0;
     bool muted = false;
     bool pinned = false;
 };
 
 struct MixerState {
-    int8_t masterVolume = -1;    // -1 = unavailable, 0..100 = real Windows %
+    int8_t masterVolume = -1;
     bool masterMuted = false;
 
     uint8_t appCount = 0;
     MixerAppEntry apps[kMaxMixerApps];
 
-    // Channel 0 = MASTER, Channels 1..appCount = apps[index - 1]
     uint8_t selectedChannel = 0;
     uint8_t scrollOffset = 0;
     char selectedAppId[32] = {0};
+};
+
+struct MacroItem {
+    char id[24] = {0};
+    char label[12] = {0};
+};
+
+struct MacroPage {
+    char name[12] = {0};
+    uint8_t itemCount = 0;
+    MacroItem items[kMaxMacrosPerPage];
+};
+
+struct MacrosDeckState {
+    uint8_t pageCount = 0;
+    uint8_t currentPage = 0;
+    MacroPage pages[kMaxMacroPages];
+
+    int8_t flashSlot = -1;
+    uint32_t flashUntilMs = 0;
+
+    bool lastAckOk = true;
+    char lastAckMsg[20] = {0};
+    uint32_t lastAckMs = 0;
+};
+
+struct TopProcessEntry {
+    char name[14] = {0};
+    uint8_t cpuPct = 0;
+    uint16_t memMb = 0;
+};
+
+struct SystemTelemetry {
+    bool valid = false;
+    int8_t cpuPct = -1;
+    int8_t gpuPct = -1;
+    int8_t ramPct = -1;
+    float ramUsedGb = 0.0f;
+    float ramTotalGb = 0.0f;
+    int16_t cpuTempC = -1;
+    int16_t gpuTempC = -1;
+    int32_t netRxKbps = -1;
+    int32_t netTxKbps = -1;
+    int32_t diskFreeGb = -1;
+    int8_t diskPct = -1;
+    int32_t uptimeSec = -1;
+
+    uint8_t topCount = 0;
+    TopProcessEntry top[kMaxTopProcesses];
+
+    uint8_t subpage = 0;  // 0 = OVERVIEW gauges, 1 = TOP PROCS + HW
 };
 
 struct CompanionState {
@@ -101,6 +154,8 @@ struct CompanionState {
     uint32_t lastRxMs = 0;
     CompanionMediaInfo now;
     MixerState mixer;
+    MacrosDeckState macros;
+    SystemTelemetry sys;
 };
 
 struct DeviceStatus {

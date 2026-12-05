@@ -25,6 +25,7 @@ public:
     void sendAppVolumeDelta(const char* appId, int8_t delta);
     void sendAppMuteToggle(const char* appId);
     void sendAppPinToggle(const char* appId);
+    void sendMacroRun(const char* macroId);
     void sendRefresh();
 
 private:

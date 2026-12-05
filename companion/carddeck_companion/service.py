@@ -10,13 +10,20 @@ from typing import Any, Dict, Optional
 
 from .backends import create_backend
 from .backends.base import EMPTY_MEDIA, PlatformBackend
-from .protocol import build_state_message
+from .protocol import (
+    build_macro_ack,
+    build_macros_message,
+    build_state_message,
+    build_sys_message,
+)
 from .serial_link import CardDeckSerialLink
 
 logger = logging.getLogger("carddeck.service")
 
 POLL_AUDIO_INTERVAL_S = 0.30
 POLL_MEDIA_INTERVAL_S = 0.75
+POLL_SYS_INTERVAL_S = 2.00
+POLL_MACROS_WATCH_S = 2.00
 KEEPALIVE_PUSH_INTERVAL_S = 2.00
 RECONNECT_INTERVAL_S = 1.50
 LOOP_SLEEP_S = 0.025
@@ -40,6 +47,8 @@ class CompanionService:
         self._last_payload: Optional[bytes] = None
         self._last_audio_poll = 0.0
         self._last_media_poll = 0.0
+        self._last_sys_poll = 0.0
+        self._last_macros_watch = 0.0
         self._last_push = 0.0
         self._last_reconnect_try = 0.0
 
@@ -70,6 +79,27 @@ class CompanionService:
                 self._last_payload = payload
                 self._last_push = now
 
+    def _push_macros(self) -> None:
+        if not self._link.is_open:
+            return
+        pages = self._backend.macros.get_protocol_pages()
+        self._link.send_raw(build_macros_message(pages))
+
+    def _push_telemetry(self) -> None:
+        if not self._link.is_open:
+            return
+        metrics = self._backend.telemetry.poll()
+        if metrics is not None:
+            self._link.send_raw(build_sys_message(metrics))
+
+    def _push_full_sync(self) -> None:
+        self._poll_audio()
+        self._poll_media()
+        self._push_state(force=True)
+        self._backend.macros.reload_if_changed()
+        self._push_macros()
+        self._push_telemetry()
+
     def _handle_command(self, msg: Dict[str, Any]) -> None:
         msg_type = msg.get("t")
         logger.debug("RX <- %s", msg)
@@ -81,18 +111,14 @@ class CompanionService:
                 self._link.device_fw = fw
                 self._link.device_board = board
                 logger.info("CardDeck handshake: board=%s fw=%s", board or "?", fw or "?")
-            self._poll_audio()
-            self._poll_media()
-            self._push_state(force=True)
+            self._push_full_sync()
             return
 
         if msg_type == "pong":
             return
 
         if msg_type == "refresh":
-            self._poll_audio()
-            self._poll_media()
-            self._push_state(force=True)
+            self._push_full_sync()
             return
 
         if msg_type == "master_vol":
@@ -135,6 +161,14 @@ class CompanionService:
                 self._push_state(force=True)
             return
 
+        if msg_type == "macro_run":
+            macro_id = msg.get("id")
+            if isinstance(macro_id, str) and macro_id.strip():
+                ok, status_msg = self._backend.macros.execute(macro_id.strip())
+                logger.info("Macro '%s' -> ok=%s (%s)", macro_id, ok, status_msg)
+                self._link.send_raw(build_macro_ack(macro_id, ok, status_msg))
+            return
+
         logger.debug("Ignoring unsupported command type: %s", msg_type)
 
     def run(self) -> None:
@@ -158,9 +192,9 @@ class CompanionService:
                         self._last_reconnect_try = now
                         if self._link.connect():
                             self._last_payload = None
-                            self._poll_audio()
-                            self._poll_media()
-                            self._push_state(force=True)
+                            self._last_sys_poll = now
+                            self._last_macros_watch = now
+                            self._push_full_sync()
                     time.sleep(0.15)
                     continue
 
@@ -174,6 +208,15 @@ class CompanionService:
                 if (now - self._last_media_poll) >= POLL_MEDIA_INTERVAL_S:
                     self._last_media_poll = now
                     self._poll_media()
+
+                if (now - self._last_sys_poll) >= POLL_SYS_INTERVAL_S:
+                    self._last_sys_poll = now
+                    self._push_telemetry()
+
+                if (now - self._last_macros_watch) >= POLL_MACROS_WATCH_S:
+                    self._last_macros_watch = now
+                    if self._backend.macros.reload_if_changed():
+                        self._push_macros()
 
                 self._push_state(force=False)
                 time.sleep(LOOP_SLEEP_S)

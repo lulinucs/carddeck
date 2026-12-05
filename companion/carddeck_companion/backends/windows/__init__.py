@@ -1,12 +1,22 @@
-"""Windows platform backend (pycaw + SMTC; Phase 4 adds Windows macros & telemetry)."""
+"""Windows platform backend (pycaw + SMTC + Win32 macros + psutil/NVIDIA telemetry)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from ..base import AudioBackend, FavoritesStore, MediaBackend, PlatformBackend, PlatformCapabilities
+from ..base import (
+    AudioBackend,
+    FavoritesStore,
+    MacroBackend,
+    MediaBackend,
+    PlatformBackend,
+    PlatformCapabilities,
+    TelemetryBackend,
+)
 from .audio import WindowsAudioBackend
+from .macros import WindowsMacroBackend
 from .media import WindowsMediaBackend
+from .telemetry import WindowsTelemetryBackend
 
 
 class WindowsBackend(PlatformBackend):
@@ -15,13 +25,15 @@ class WindowsBackend(PlatformBackend):
         favorites = FavoritesStore(config_dir / "mixer_favorites.json")
         self._audio = WindowsAudioBackend(favorites)
         self._media = WindowsMediaBackend()
+        self._macros = WindowsMacroBackend(config_dir)
+        self._telemetry = WindowsTelemetryBackend()
         self._caps = PlatformCapabilities(
             os_name="windows",
             display_server="win32",
             audio_mixer=True,
             media_info=self._media.available,
-            macros=False,      # Planned: Phase 4
-            telemetry=False,   # Planned: Phase 4
+            macros=True,
+            telemetry=True,
         )
 
     @property
@@ -35,3 +47,11 @@ class WindowsBackend(PlatformBackend):
     @property
     def media(self) -> MediaBackend:
         return self._media
+
+    @property
+    def macros(self) -> MacroBackend:
+        return self._macros
+
+    @property
+    def telemetry(self) -> TelemetryBackend:
+        return self._telemetry

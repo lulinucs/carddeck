@@ -47,7 +47,8 @@ void setToast(const char* text, bool amber, uint32_t nowMs) {
 void setMode(AppMode mode) {
     if (gState.mode != mode) {
         gState.mode = mode;
-        if (mode == AppMode::Mixer && gState.companion.connected) {
+        if ((mode == AppMode::Mixer || mode == AppMode::Macros || mode == AppMode::System) &&
+            gState.companion.connected) {
             gCompanion.sendRefresh();
         }
         gState.dirty = true;
@@ -244,6 +245,98 @@ bool handleMixerAction(const InputEvent& ev, uint32_t nowMs) {
     }
 }
 
+bool handleMacrosAction(const InputEvent& ev, uint32_t nowMs) {
+    // Only trigger macros on fresh press (never key-repeat) to avoid accidental double launch
+    if (ev.type != KeyEventType::Pressed) {
+        return true;
+    }
+    if (!gState.companion.connected) {
+        return false;
+    }
+
+    MacrosDeckState& deck = gState.companion.macros;
+    if (deck.pageCount == 0) {
+        if (ev.action == Action::Refresh) {
+            gCompanion.sendRefresh();
+            setToast("SYNCING...", false, nowMs);
+            return true;
+        }
+        return false;
+    }
+
+    int8_t slot = -1;
+    switch (ev.action) {
+        case Action::VolumeDown: slot = 0; break;  // Q
+        case Action::VolumeUp:   slot = 1; break;  // W
+        case Action::MacroSlotE: slot = 2; break;  // E
+        case Action::PrevTrack:  slot = 3; break;  // A
+        case Action::MacroSlotS: slot = 4; break;  // S
+        case Action::NextTrack:  slot = 5; break;  // D
+
+        case Action::PagePrev:
+        case Action::NavUp:
+            deck.currentPage = (deck.currentPage == 0)
+                                   ? static_cast<uint8_t>(deck.pageCount - 1)
+                                   : static_cast<uint8_t>(deck.currentPage - 1);
+            gState.dirty = true;
+            return true;
+
+        case Action::PageNext:
+        case Action::NavDown:
+        case Action::PlayPause:
+            deck.currentPage = static_cast<uint8_t>((deck.currentPage + 1) % deck.pageCount);
+            gState.dirty = true;
+            return true;
+
+        case Action::Refresh:
+            gCompanion.sendRefresh();
+            setToast("RELOADING...", false, nowMs);
+            return true;
+
+        default:
+            return false;
+    }
+
+    if (slot >= 0) {
+        const MacroPage& page = deck.pages[deck.currentPage];
+        if (slot < page.itemCount && page.items[slot].id[0] != '\0') {
+            deck.flashSlot = slot;
+            deck.flashUntilMs = nowMs + 220;
+            gCompanion.sendMacroRun(page.items[slot].id);
+            gState.dirty = true;
+        } else {
+            setToast("EMPTY SLOT", true, nowMs);
+        }
+        return true;
+    }
+    return false;
+}
+
+bool handleSystemAction(const InputEvent& ev) {
+    if (ev.type != KeyEventType::Pressed) {
+        return false;
+    }
+    if (!gState.companion.connected || !gState.companion.sys.valid) {
+        return false;
+    }
+
+    switch (ev.action) {
+        case Action::PrevTrack:
+        case Action::NextTrack:
+        case Action::NavUp:
+        case Action::NavDown:
+        case Action::PlayPause:
+        case Action::PagePrev:
+        case Action::PageNext:
+        case Action::Confirm:
+            gState.companion.sys.subpage = (gState.companion.sys.subpage == 0) ? 1 : 0;
+            gState.dirty = true;
+            return true;
+        default:
+            return false;
+    }
+}
+
 void handleClearBleBonds(uint32_t nowMs) {
     if (gState.unpairConfirmUntilMs != 0 && nowMs < gState.unpairConfirmUntilMs) {
         gState.unpairConfirmUntilMs = 0;
@@ -269,8 +362,14 @@ void handleAction(const InputEvent& ev, uint32_t nowMs) {
         gState.dirty = true;
     }
 
-    // Mode-scoped actions for live Mixer screen take priority over HID media keys
+    // Mode-scoped actions take priority over fallback HID media keys
     if (gState.mode == AppMode::Mixer && handleMixerAction(ev, nowMs)) {
+        return;
+    }
+    if (gState.mode == AppMode::Macros && handleMacrosAction(ev, nowMs)) {
+        return;
+    }
+    if (gState.mode == AppMode::System && handleSystemAction(ev)) {
         return;
     }
 
@@ -378,6 +477,17 @@ bool needsAnimationRefresh(uint32_t nowMs) {
         if (gState.media.lastCommand != MediaCommand::None &&
             (nowMs - gState.media.lastCommandMs) <= 4100 &&
             (nowMs - gState.media.lastCommandMs) >= 1450) {
+            return true;
+        }
+    }
+    if (gState.mode == AppMode::Macros) {
+        if (gState.companion.macros.flashSlot >= 0 &&
+            nowMs <= gState.companion.macros.flashUntilMs + 60) {
+            return true;
+        }
+        if (gState.companion.macros.lastAckMsg[0] != '\0' &&
+            (nowMs - gState.companion.macros.lastAckMs) >= 2950 &&
+            (nowMs - gState.companion.macros.lastAckMs) <= 3150) {
             return true;
         }
     }

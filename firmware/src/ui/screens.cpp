@@ -434,123 +434,410 @@ void drawMixerScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {
 }
 
 void drawMacrosScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {
-    (void)state;
-    (void)nowMs;
-    drawModeHeader(canvas, "MACRO DECK", "PHASE 4 PG 0/0", theme::kAmberBright);
+    const MacrosDeckState& deck = state.companion.macros;
 
-    // 2x3 unconfigured deck pads
-    for (int row = 0; row < 2; ++row) {
-        for (int col = 0; col < 3; ++col) {
-            const int idx = row * 3 + col + 1;
-            const int16_t px = 4 + col * 79;
-            const int16_t py = 31 + row * 26;
-            canvas.fillRect(px, py, 74, 22, theme::kPanelBg);
-            canvas.drawRect(px, py, 74, 22, theme::kGreenDim);
+    if (!state.companion.connected || deck.pageCount == 0) {
+        drawModeHeader(canvas,
+                       "MACRO DECK",
+                       state.companion.connected ? "NO CONFIG" : "COMP:OFFLINE",
+                       theme::kAmberBright);
 
-            char slotLabel[12];
-            std::snprintf(slotLabel, sizeof(slotLabel), "[%02d] ---", idx);
-            canvas.setTextDatum(middle_center);
-            canvas.setTextColor(theme::kGreenDim, theme::kPanelBg);
-            canvas.drawString(slotLabel, px + 37, py + 11);
+        for (int row = 0; row < 2; ++row) {
+            for (int col = 0; col < 3; ++col) {
+                const int idx = row * 3 + col + 1;
+                const int16_t px = 4 + col * 79;
+                const int16_t py = 31 + row * 26;
+                canvas.fillRect(px, py, 74, 22, theme::kPanelBg);
+                canvas.drawRect(px, py, 74, 22, theme::kGreenDim);
+
+                char slotLabel[12];
+                std::snprintf(slotLabel, sizeof(slotLabel), "[%02d] ---", idx);
+                canvas.setTextDatum(middle_center);
+                canvas.setTextColor(theme::kGreenDim, theme::kPanelBg);
+                canvas.drawString(slotLabel, px + 37, py + 11);
+            }
+        }
+
+        canvas.fillRect(4, 86, 232, 18, theme::kPanelBg);
+        canvas.drawRect(4, 86, 232, 18, theme::kAmberMid);
+        canvas.setTextDatum(middle_center);
+        canvas.setTextColor(theme::kAmberBright, theme::kPanelBg);
+        canvas.drawString(state.companion.connected
+                              ? "EMPTY config/macros.json"
+                              : "CONNECT COMPANION FOR MACROS",
+                          120,
+                          95);
+
+        canvas.setTextDatum(top_left);
+        canvas.setTextColor(theme::kGreenDim, theme::kBg);
+        canvas.drawString("LOCAL ACTIONS ONLY | ESC:MEDIA", 5, 107);
+        return;
+    }
+
+    const uint8_t pageIdx =
+        (deck.currentPage < deck.pageCount) ? deck.currentPage : 0;
+    const MacroPage& page = deck.pages[pageIdx];
+
+    char titleBuf[24];
+    std::snprintf(titleBuf, sizeof(titleBuf), "MACROS:%s", page.name);
+    char pgBuf[16];
+    std::snprintf(pgBuf,
+                  sizeof(pgBuf),
+                  "PG %u/%u",
+                  static_cast<unsigned>(pageIdx + 1),
+                  static_cast<unsigned>(deck.pageCount));
+    drawModeHeader(canvas, titleBuf, pgBuf, theme::kGreenBright);
+
+    static const char* kSlotKeys[6] = {"Q", "W", "E", "A", "S", "D"};
+    const bool flashActive = (deck.flashSlot >= 0) && (nowMs < deck.flashUntilMs);
+
+    for (int slot = 0; slot < 6; ++slot) {
+        const int row = slot / 3;
+        const int col = slot % 3;
+        const int16_t px = 4 + col * 79;
+        const int16_t py = 31 + row * 34;  // 30px height + 4px gap -> ends at 95px
+        const bool hasItem = (slot < page.itemCount);
+        const bool active = flashActive && (deck.flashSlot == slot);
+
+        const uint16_t accent =
+            (active && !deck.lastAckOk && (nowMs - deck.lastAckMs) < 500)
+                ? theme::kAmberBright
+                : theme::kGreenBright;
+        const uint16_t bg = active ? accent : theme::kPanelBg;
+        const uint16_t border = active ? accent : (hasItem ? theme::kGreenMid : theme::kGreenFaint);
+
+        canvas.fillRect(px, py, 74, 30, bg);
+        canvas.drawRect(px, py, 74, 30, border);
+
+        // Keycap badge top-left
+        canvas.setTextDatum(top_left);
+        canvas.setTextColor(active ? theme::kDarkText : (hasItem ? theme::kAmberBright : theme::kGreenFaint), bg);
+        char cap[6];
+        std::snprintf(cap, sizeof(cap), "[%s]", kSlotKeys[slot]);
+        canvas.drawString(cap, px + 3, py + 3);
+
+        // Macro label centered in lower half
+        canvas.setTextDatum(middle_center);
+        if (hasItem) {
+            char lbl[12];
+            std::snprintf(lbl, sizeof(lbl), "%.10s", page.items[slot].label);
+            canvas.setTextColor(active ? theme::kDarkText : theme::kGreenBright, bg);
+            canvas.drawString(lbl, px + 37, py + 20);
+        } else {
+            canvas.setTextColor(theme::kGreenFaint, bg);
+            canvas.drawString("---", px + 37, py + 20);
         }
     }
 
-    // Unavailability banner
-    canvas.fillRect(4, 86, 232, 18, theme::kPanelBg);
-    canvas.drawRect(4, 86, 232, 18, theme::kAmberMid);
-    canvas.setTextDatum(middle_center);
-    canvas.setTextColor(theme::kAmberBright, theme::kPanelBg);
-    canvas.drawString("CONFIG NOT LOADED (PHASE 4)", 120, 95);
-
+    // Bottom status / ack feedback line
     canvas.setTextDatum(top_left);
-    canvas.setTextColor(theme::kGreenDim, theme::kBg);
-    canvas.drawString("LOCAL ACTIONS ONLY | ESC:MEDIA", 5, 107);
+    if (deck.lastAckMsg[0] != '\0' && (nowMs - deck.lastAckMs) < 3000) {
+        char ackBuf[36];
+        std::snprintf(ackBuf,
+                      sizeof(ackBuf),
+                      "%s: %s",
+                      deck.lastAckOk ? "EXEC OK" : "EXEC ERR",
+                      deck.lastAckMsg);
+        canvas.setTextColor(deck.lastAckOk ? theme::kGreenBright : theme::kAmberBright, theme::kBg);
+        canvas.drawString(ackBuf, 5, 103);
+    } else {
+        canvas.setTextColor(theme::kGreenDim, theme::kBg);
+        canvas.drawString("QWE/ASD:RUN  [/]/SPC:PG  R:SYNC", 5, 103);
+    }
 }
+
+namespace {
+
+void formatNetRate(char* out, size_t outSize, int32_t kbps) {
+    if (kbps < 0) {
+        std::snprintf(out, outSize, "N/A");
+    } else if (kbps >= 1024) {
+        std::snprintf(out, outSize, "%.1fM", static_cast<double>(kbps) / 1024.0);
+    } else {
+        std::snprintf(out, outSize, "%ldK", static_cast<long>(kbps));
+    }
+}
+
+void drawGaugeRow(M5Canvas& canvas,
+                  int16_t y,
+                  const char* label,
+                  int8_t pct,
+                  const char* rightExtra) {
+    canvas.setTextDatum(middle_left);
+    canvas.setTextColor(theme::kGreenMid, theme::kBg);
+    canvas.drawString(label, 6, y + 4);
+
+    uint8_t segs = 0;
+    uint16_t barColor = theme::kGreenBright;
+    if (pct >= 0) {
+        segs = static_cast<uint8_t>((static_cast<int>(pct) * 14 + 50) / 100);
+        if (segs > 14) segs = 14;
+        if (pct >= 90) {
+            barColor = theme::kAlertRed;
+        } else if (pct >= 75) {
+            barColor = theme::kAmberBright;
+        }
+    }
+    drawSegmentedBar(canvas, 32, y, 14, segs, 6, 8, 2, barColor, theme::kGreenFaint);
+
+    char valBuf[16];
+    if (pct >= 0) {
+        if (rightExtra && rightExtra[0] != '\0') {
+            std::snprintf(valBuf, sizeof(valBuf), "%3d%% %s", static_cast<int>(pct), rightExtra);
+        } else {
+            std::snprintf(valBuf, sizeof(valBuf), "%3d%%", static_cast<int>(pct));
+        }
+        canvas.setTextColor(barColor, theme::kBg);
+    } else {
+        std::snprintf(valBuf, sizeof(valBuf), " N/A");
+        canvas.setTextColor(theme::kGreenDim, theme::kBg);
+    }
+    canvas.setTextDatum(middle_right);
+    canvas.drawString(valBuf, 234, y + 4);
+}
+
+}  // namespace
 
 void drawSystemScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {
     (void)nowMs;
-    // Top panel: PC Telemetry (explicitly N/A until Phase 4)
-    canvas.fillRect(4, 20, 232, 37, theme::kPanelBg);
-    canvas.drawRect(4, 20, 232, 37, theme::kAmberDim);
+    const SystemTelemetry& sys = state.companion.sys;
 
-    canvas.setTextDatum(top_left);
-    canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
-    canvas.drawString("PC TELEMETRY", 8, 23);
-    canvas.setTextDatum(top_right);
-    canvas.setTextColor(theme::kAmberBright, theme::kPanelBg);
-    canvas.drawString("OFFLINE [PH4]", 232, 23);
+    if (!state.companion.connected || !sys.valid) {
+        canvas.fillRect(4, 20, 232, 37, theme::kPanelBg);
+        canvas.drawRect(4, 20, 232, 37, theme::kAmberDim);
 
-    canvas.setTextDatum(top_left);
-    canvas.setTextColor(theme::kGreenDim, theme::kPanelBg);
-    canvas.drawString("CPU: N/A", 8, 35);
-    canvas.drawString("GPU: N/A", 124, 35);
-    canvas.drawString("RAM: N/A", 8, 45);
-    canvas.drawString("NET: N/A", 124, 45);
+        canvas.setTextDatum(top_left);
+        canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
+        canvas.drawString("PC TELEMETRY", 8, 23);
+        canvas.setTextDatum(top_right);
+        canvas.setTextColor(theme::kAmberBright, theme::kPanelBg);
+        canvas.drawString("OFFLINE", 232, 23);
 
-    // Bottom panel: Real local Cardputer hardware diagnostics
-    canvas.fillRect(4, 61, 232, 53, theme::kPanelBg);
-    canvas.drawRect(4, 61, 232, 53, theme::kGreenMid);
+        canvas.setTextDatum(top_left);
+        canvas.setTextColor(theme::kGreenDim, theme::kPanelBg);
+        canvas.drawString("CPU: N/A", 8, 35);
+        canvas.drawString("GPU: N/A", 124, 35);
+        canvas.drawString("RAM: N/A", 8, 45);
+        canvas.drawString("NET: N/A", 124, 45);
 
-    canvas.setTextDatum(top_left);
-    canvas.setTextColor(theme::kGreenBright, theme::kPanelBg);
-    canvas.drawString("DEVICE DIAGNOSTICS", 8, 64);
-    canvas.setTextDatum(top_right);
-    canvas.setTextColor(theme::kGreenBright, theme::kPanelBg);
-    canvas.drawString("LIVE", 232, 64);
+        canvas.fillRect(4, 61, 232, 53, theme::kPanelBg);
+        canvas.drawRect(4, 61, 232, 53, theme::kGreenMid);
 
-    char buf[44];
-    canvas.setTextDatum(top_left);
-    canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
+        canvas.setTextDatum(top_left);
+        canvas.setTextColor(theme::kGreenBright, theme::kPanelBg);
+        canvas.drawString("DEVICE DIAGNOSTICS", 8, 64);
+        canvas.setTextDatum(top_right);
+        canvas.setTextColor(theme::kGreenBright, theme::kPanelBg);
+        canvas.drawString("LIVE", 232, 64);
 
-    std::snprintf(buf, sizeof(buf), "HW  : %s  v%s", state.device.boardName, CARDDECK_VERSION);
-    canvas.drawString(buf, 8, 76);
+        char buf[44];
+        canvas.setTextDatum(top_left);
+        canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
 
-    if (state.device.batteryPercent >= 0) {
+        std::snprintf(buf, sizeof(buf), "HW  : %s  v%s", state.device.boardName, CARDDECK_VERSION);
+        canvas.drawString(buf, 8, 76);
+
+        if (state.device.batteryPercent >= 0) {
+            std::snprintf(buf,
+                          sizeof(buf),
+                          "BATT: %d%% (%dmV)",
+                          static_cast<int>(state.device.batteryPercent),
+                          static_cast<int>(state.device.batteryMv));
+        } else {
+            std::snprintf(buf, sizeof(buf), "BATT: N/A");
+        }
+        canvas.drawString(buf, 8, 86);
+
+        const uint8_t brtPct = static_cast<uint8_t>((static_cast<uint16_t>(state.device.brightness) * 100U) / 255U);
+        canvas.setTextDatum(top_right);
+        canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
+        std::snprintf(buf, sizeof(buf), "BRT:%u%%", static_cast<unsigned>(brtPct));
+        canvas.drawString(buf, 232, 86);
+
+        const uint32_t up = state.device.uptimeSec;
+        const uint32_t hrs = up / 3600UL;
+        const uint32_t mins = (up % 3600UL) / 60UL;
+        const uint32_t secs = up % 60UL;
+
+        canvas.setTextDatum(top_left);
+
+        const bool activeOk =
+            (state.activeTransport == TransportType::BleHid)
+                ? (state.device.bleState == BleConnectionState::Connected)
+                : state.device.usbMounted;
+        canvas.setTextColor(activeOk ? theme::kGreenBright : theme::kAmberBright, theme::kPanelBg);
         std::snprintf(buf,
                       sizeof(buf),
-                      "BATT: %d%% (%dmV)",
+                      "TX:%s BLE:%s(B%u) PC:%s",
+                      transportName(state.activeTransport),
+                      bleStateLabel(state.device.bleState),
+                      static_cast<unsigned>(state.device.bleBondCount),
+                      state.companion.connected ? "OK" : "--");
+        canvas.drawString(buf, 8, 96);
+
+        canvas.setTextDatum(top_right);
+        canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
+        std::snprintf(buf,
+                      sizeof(buf),
+                      "%02lu:%02lu",
+                      static_cast<unsigned long>(hrs * 60UL + mins),
+                      static_cast<unsigned long>(secs));
+        canvas.drawString(buf, 232, 96);
+        return;
+    }
+
+    if (sys.subpage == 0) {
+        // Subpage 1/2: Compact Live System Telemetry Gauges
+        drawModeHeader(canvas, "SYSTEM MONITOR", "1/2 LIVE", theme::kGreenBright);
+
+        char ramExtra[12];
+        if (sys.ramTotalGb > 0.1f) {
+            std::snprintf(ramExtra, sizeof(ramExtra), "%.0f/%.0fG", sys.ramUsedGb, sys.ramTotalGb);
+        } else {
+            ramExtra[0] = '\0';
+        }
+        char diskExtra[12];
+        if (sys.diskFreeGb >= 0) {
+            std::snprintf(diskExtra, sizeof(diskExtra), "%ldGf", static_cast<long>(sys.diskFreeGb));
+        } else {
+            diskExtra[0] = '\0';
+        }
+        char gpuExtra[10];
+        if (sys.gpuTempC >= 0) {
+            std::snprintf(gpuExtra, sizeof(gpuExtra), "%dC", static_cast<int>(sys.gpuTempC));
+        } else {
+            gpuExtra[0] = '\0';
+        }
+        char cpuExtra[10];
+        if (sys.cpuTempC >= 0) {
+            std::snprintf(cpuExtra, sizeof(cpuExtra), "%dC", static_cast<int>(sys.cpuTempC));
+        } else {
+            cpuExtra[0] = '\0';
+        }
+
+        drawGaugeRow(canvas, 30, "CPU", sys.cpuPct, cpuExtra);
+        drawGaugeRow(canvas, 41, "GPU", sys.gpuPct, gpuExtra);
+        drawGaugeRow(canvas, 52, "RAM", sys.ramPct, ramExtra);
+        drawGaugeRow(canvas, 63, "DSK", sys.diskPct, diskExtra);
+
+        canvas.fillRect(4, 75, 232, 29, theme::kPanelBg);
+        canvas.drawRect(4, 75, 232, 29, theme::kGreenDim);
+
+        char rxStr[10], txStr[10], line[44];
+        formatNetRate(rxStr, sizeof(rxStr), sys.netRxKbps);
+        formatNetRate(txStr, sizeof(txStr), sys.netTxKbps);
+
+        canvas.setTextDatum(top_left);
+        canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
+        std::snprintf(line, sizeof(line), "NET D:%s U:%s", rxStr, txStr);
+        canvas.drawString(line, 8, 79);
+
+        if (sys.uptimeSec >= 0) {
+            const uint32_t upH = static_cast<uint32_t>(sys.uptimeSec) / 3600UL;
+            const uint32_t upM = (static_cast<uint32_t>(sys.uptimeSec) % 3600UL) / 60UL;
+            std::snprintf(line,
+                          sizeof(line),
+                          "UP %luh%02lum",
+                          static_cast<unsigned long>(upH),
+                          static_cast<unsigned long>(upM));
+        } else {
+            std::snprintf(line, sizeof(line), "UP N/A");
+        }
+        canvas.setTextDatum(top_right);
+        canvas.setTextColor(theme::kGreenBright, theme::kPanelBg);
+        canvas.drawString(line, 232, 79);
+
+        char ctStr[8], gtStr[8];
+        if (sys.cpuTempC >= 0) std::snprintf(ctStr, sizeof(ctStr), "%dC", static_cast<int>(sys.cpuTempC));
+        else std::snprintf(ctStr, sizeof(ctStr), "N/A");
+        if (sys.gpuTempC >= 0) std::snprintf(gtStr, sizeof(gtStr), "%dC", static_cast<int>(sys.gpuTempC));
+        else std::snprintf(gtStr, sizeof(gtStr), "N/A");
+
+        canvas.setTextDatum(top_left);
+        canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
+        std::snprintf(line, sizeof(line), "TMP CPU:%s  GPU:%s", ctStr, gtStr);
+        canvas.drawString(line, 8, 91);
+
+        canvas.setTextDatum(top_left);
+        canvas.setTextColor(theme::kGreenDim, theme::kBg);
+        canvas.drawString("A/D/SPC:PROCS+HW  Q/W/M:VOL", 5, 107);
+        return;
+    }
+
+    // Subpage 2/2: Top Processes + Live Cardputer Hardware Diagnostics
+    drawModeHeader(canvas, "TOP PROCS + HW", "2/2 LIVE", theme::kGreenBright);
+
+    canvas.fillRect(4, 30, 232, 46, theme::kPanelBg);
+    canvas.drawRect(4, 30, 232, 46, theme::kGreenDim);
+
+    canvas.setTextDatum(top_left);
+    canvas.setTextColor(theme::kAmberBright, theme::kPanelBg);
+    canvas.drawString("PROCESS", 8, 32);
+    canvas.setTextDatum(top_right);
+    canvas.drawString("CPU", 164, 32);
+    canvas.drawString("MEM", 232, 32);
+
+    if (sys.topCount == 0) {
+        canvas.setTextDatum(middle_center);
+        canvas.setTextColor(theme::kGreenDim, theme::kPanelBg);
+        canvas.drawString("NO PROCESS DATA", 120, 56);
+    } else {
+        for (uint8_t i = 0; i < sys.topCount && i < kMaxTopProcesses; ++i) {
+            const int16_t ry = 42 + static_cast<int16_t>(i) * 8;
+            const TopProcessEntry& p = sys.top[i];
+            canvas.setTextDatum(top_left);
+            canvas.setTextColor(i == 0 ? theme::kGreenBright : theme::kGreenMid, theme::kPanelBg);
+            char nameBuf[14];
+            std::snprintf(nameBuf, sizeof(nameBuf), "%.12s", p.name);
+            canvas.drawString(nameBuf, 8, ry);
+
+            char numBuf[12];
+            canvas.setTextDatum(top_right);
+            std::snprintf(numBuf, sizeof(numBuf), "%2u%%", static_cast<unsigned>(p.cpuPct));
+            canvas.drawString(numBuf, 164, ry);
+
+            std::snprintf(numBuf, sizeof(numBuf), "%uM", static_cast<unsigned>(p.memMb));
+            canvas.drawString(numBuf, 232, ry);
+        }
+    }
+
+    canvas.fillRect(4, 79, 232, 25, theme::kPanelBg);
+    canvas.drawRect(4, 79, 232, 25, theme::kGreenMid);
+
+    char hwBuf[44];
+    canvas.setTextDatum(top_left);
+    canvas.setTextColor(theme::kGreenBright, theme::kPanelBg);
+    std::snprintf(hwBuf, sizeof(hwBuf), "%s v%s", state.device.boardName, CARDDECK_VERSION);
+    canvas.drawString(hwBuf, 8, 82);
+
+    canvas.setTextDatum(top_right);
+    canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
+    if (state.device.batteryPercent >= 0) {
+        std::snprintf(hwBuf,
+                      sizeof(hwBuf),
+                      "BAT:%d%%(%dmV)",
                       static_cast<int>(state.device.batteryPercent),
                       static_cast<int>(state.device.batteryMv));
     } else {
-        std::snprintf(buf, sizeof(buf), "BATT: N/A");
+        std::snprintf(hwBuf, sizeof(hwBuf), "BAT:N/A");
     }
-    canvas.drawString(buf, 8, 86);
+    canvas.drawString(hwBuf, 232, 82);
 
     const uint8_t brtPct = static_cast<uint8_t>((static_cast<uint16_t>(state.device.brightness) * 100U) / 255U);
-    canvas.setTextDatum(top_right);
-    canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
-    std::snprintf(buf, sizeof(buf), "BRT:%u%%", static_cast<unsigned>(brtPct));
-    canvas.drawString(buf, 232, 86);
-
-    const uint32_t up = state.device.uptimeSec;
-    const uint32_t hrs = up / 3600UL;
-    const uint32_t mins = (up % 3600UL) / 60UL;
-    const uint32_t secs = up % 60UL;
-
     canvas.setTextDatum(top_left);
-
-    const bool activeOk =
-        (state.activeTransport == TransportType::BleHid)
-            ? (state.device.bleState == BleConnectionState::Connected)
-            : state.device.usbMounted;
-    canvas.setTextColor(activeOk ? theme::kGreenBright : theme::kAmberBright, theme::kPanelBg);
-    std::snprintf(buf,
-                  sizeof(buf),
-                  "TX:%s BLE:%s(B%u) PC:%s",
+    canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
+    std::snprintf(hwBuf,
+                  sizeof(hwBuf),
+                  "TX:%s BLE:%s(B%u) BRT:%u%%",
                   transportName(state.activeTransport),
                   bleStateLabel(state.device.bleState),
                   static_cast<unsigned>(state.device.bleBondCount),
-                  state.companion.connected ? "OK" : "--");
-    canvas.drawString(buf, 8, 96);
+                  static_cast<unsigned>(brtPct));
+    canvas.drawString(hwBuf, 8, 93);
 
-    canvas.setTextDatum(top_right);
-    canvas.setTextColor(theme::kGreenMid, theme::kPanelBg);
-    std::snprintf(buf,
-                  sizeof(buf),
-                  "%02lu:%02lu",
-                  static_cast<unsigned long>(hrs * 60UL + mins),
-                  static_cast<unsigned long>(secs));
-    canvas.drawString(buf, 232, 96);
+    canvas.setTextDatum(top_left);
+    canvas.setTextColor(theme::kGreenDim, theme::kBg);
+    canvas.drawString("A/D/SPC:OVERVIEW  Q/W/M:VOL", 5, 107);
 }
 
 void drawHermesScreen(M5Canvas& canvas, const AppState& state, uint32_t nowMs) {

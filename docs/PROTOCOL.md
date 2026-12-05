@@ -53,6 +53,49 @@ Campos:
 - `now.title`, `now.artist`, `now.app`: strings ASCII/UTF-8 (vazias quando indisponíveis — nunca inventadas).
 - `apps`: até 10 aplicativos com sessões de áudio ativas no Windows.
 
+### `macros`
+Envia até 4 páginas com até 6 macros autorizadas por página (lidas de `config/macros.json`, com hot-reload automático):
+
+```json
+{
+  "v": 1,
+  "t": "macros",
+  "pages": [
+    {"name": "QUICK", "items": [{"id": "mic_mute", "lbl": "MIC MUTE"}, {"id": "lock_pc", "lbl": "LOCK PC"}]}
+  ]
+}
+```
+
+### `macro_ack`
+Confirmação imediata de execução de macro:
+
+```json
+{"v":1,"t":"macro_ack","id":"mic_mute","ok":true,"msg":"MIC:MUTED"}
+```
+
+### `sys`
+Telemetria real do sistema operacional enviada a cada `2 s` (`-1` indica sensor indisponível → exibido como `N/A`):
+
+```json
+{
+  "v": 1,
+  "t": "sys",
+  "cpu": 18,
+  "gpu": 12,
+  "ram": 47,
+  "ram_u": 15.1,
+  "ram_t": 32.0,
+  "ctemp": -1,
+  "gtemp": 46,
+  "rx": 124,
+  "tx": 18,
+  "disk_f": 214,
+  "disk_p": 58,
+  "up": 18420,
+  "top": [{"n": "firefox", "c": 8, "m": 1420}]
+}
+```
+
 ## Mensagens: CardDeck → Companion
 
 ### `hello`
@@ -88,6 +131,13 @@ Campos:
 ### `app_pin`
 ```json
 {"v":1,"t":"app_pin","id":"firefox.exe"}
+```
+
+### `macro_run`
+Solicita a execução de uma macro **previamente autorizada** pelo seu `id` cadastrado em `config/macros.json`:
+
+```json
+{"v":1,"t":"macro_run","id":"mic_mute"}
 ```
 
 ### `refresh`

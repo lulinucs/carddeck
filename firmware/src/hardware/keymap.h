@@ -32,6 +32,12 @@ enum class Action : uint8_t {
     TogglePin,
     Refresh,
 
+    // Macros deck extra triggers & page cycling
+    MacroSlotE,
+    MacroSlotS,
+    PagePrev,
+    PageNext,
+
     // Device utilities (Fn layer)
     BrightnessDown,
     BrightnessUp,
@@ -108,6 +114,10 @@ inline Action mapKeyToAction(uint8_t baseKeyCode, bool fnHeld) {
         case '.':            return Action::NavDown;
         case 'f':            return Action::TogglePin;
         case 'r':            return Action::Refresh;
+        case 'e':            return Action::MacroSlotE;
+        case 's':            return Action::MacroSlotS;
+        case '[':            return Action::PagePrev;
+        case ']':            return Action::PageNext;
 
         default:             return Action::None;
     }

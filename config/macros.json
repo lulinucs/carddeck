@@ -1,0 +1,34 @@
+{
+  "pages": [
+    {
+      "name": "QUICK",
+      "items": [
+        { "id": "mic_mute",     "label": "MIC MUTE", "type": "mic_mute" },
+        { "id": "screenshot",   "label": "SCR SHOT", "type": "screenshot" },
+        { "id": "lock_pc",      "label": "LOCK PC",  "type": "lock_screen" },
+        { "id": "desk_prev",    "label": "DESK <",   "type": "desktop_prev" },
+        { "id": "switch_win",   "label": "ALT+TAB",  "type": "switch_window" },
+        { "id": "desk_next",    "label": "DESK >",   "type": "desktop_next" }
+      ]
+    },
+    {
+      "name": "APPS",
+      "items": [
+        { "id": "terminal",     "label": "TERMINAL", "type": "open_app", "target": { "windows": "wt.exe", "linux": "cosmic-term" } },
+        { "id": "browser",      "label": "GOOGLE",   "type": "open_url", "target": "https://www.google.com" },
+        { "id": "github",       "label": "GITHUB",   "type": "open_url", "target": "https://github.com" },
+        { "id": "files",        "label": "FILES",    "type": "open_app", "target": { "windows": "explorer.exe", "linux": "cosmic-files" } },
+        { "id": "taskmgr",      "label": "TASK MGR", "type": "hotkey",   "keys": ["ctrl", "shift", "esc"] },
+        { "id": "calc",         "label": "CALC",     "type": "open_app", "target": { "windows": "calc.exe", "linux": "gnome-calculator" } }
+      ]
+    },
+    {
+      "name": "TOOLS",
+      "items": [
+        { "id": "notepad",      "label": "NOTEPAD",  "type": "open_app",   "target": { "windows": "notepad.exe", "linux": "cosmic-edit" } },
+        { "id": "settings",     "label": "SETTINGS", "type": "open_url",   "target": { "windows": "ms-settings:", "linux": "https://pop.system76.com" } },
+        { "id": "sys_info_sh",  "label": "INFO SH",  "type": "run_script", "target": { "windows": "config/scripts/example_info.ps1" } }
+      ]
+    }
+  ]
+}

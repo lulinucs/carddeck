@@ -4,36 +4,38 @@
 
 - **Fase 1 — CardDeck Core:** concluída e validada fisicamente.
 - **Fase 2 — Wireless (BLE HID):** concluída e validada fisicamente.
-- **Fase 3 — Audio Mixer & Companion (`v0.3.0`):** concluída e **validada fisicamente** pelo usuário (volume real, Now Playing SMTC e mixer por aplicativo com favoritos).
-- **Refatoração Multiplataforma (Windows + Linux / Pop!_OS 24.04):** concluída no serviço companion mantendo firmware único agnóstico de SO e protocolo v1 idêntico, sem regressão no Windows.
-- **Próxima fase:** **Fase 4 — Macros e System Monitor** (implementando sobre os contratos de `backends/base.py`).
-- **Hardware confirmado em runtime:** `M5Cardputer` original (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash GigaDevice QIO, MAC `c0:4e:30:11:83:18`).
+- **Fase 3 — Audio Mixer & Companion + Arquitetura Multiplataforma:** concluída e validada fisicamente.
+- **Fase 4 — Macros e System Monitor (`v0.4.0`):** implementada, compilada (0 avisos), gravada no Cardputer via `COM5` e rodando ao vivo com companion `v0.4.0` (`audio=True media=True macros=True telemetry=True`, 15 macros em 3 páginas carregadas, `fw=0.4.0`) — **aguardando validação física das telas `3: MACROS` e `4: SYSTEM` pelo usuário**.
+- **Hardware confirmado:** `M5Cardputer` original (`ESP32-S3 QFN56 rev v0.2`, 8 MB Flash GigaDevice QIO, MAC `c0:4e:30:11:83:18`).
 - **Backup de fábrica:** `backups/cardputer_factory_8mb.bin` (8.388.608 bytes, não versionado), verificado via SHA-256 e `esptool.py verify_flash`. Guia em `docs/BACKUP_RESTORE.md`.
 
 ## Decisões Técnicas Registradas
 
-1. **Firmware único e agnóstico de SO (`firmware/`):**
-   - `espressif32 @ 7.1.3` (`framework-arduinoespressif32 2.0.17`, `m5stack-stamps3`, `upload_speed = 115200`), `M5Cardputer @ 1.1.1`, `M5Unified @ 0.3.1`, `M5GFX @ 0.3.1`, `IRremote @ 5.0.0`, `ArduinoJson @ 7.3.1`.
-   - O firmware não contém nenhuma lógica específica de Windows ou Linux — opera exclusivamente sobre USB/BLE HID padrão e NDJSON v1 (`docs/PROTOCOL.md`).
-2. **Arquitetura Companion Multiplataforma (`docs/ARCHITECTURE.md`):**
-   - Camada comum (`protocol.py`, `serial_link.py`, `service.py`, `backends/base.py`, `backends/__init__.py`) com detecção automática de plataforma (`sys.platform`).
-   - `serial_link.py` suporta autodetecção da interface TinyUSB CDC em Windows (`MI_01`) e Linux (`:1.1` / `/dev/ttyACM*`).
-   - `backends/windows/`: ativo (`pycaw` + WinRT SMTC); receberá macros e telemetria na Fase 4.
-   - `backends/linux/`: scaffold pronto com detecção de sessão Wayland/X11 e retorno honesto de indisponibilidade, aguardando a etapa dedicada do backend Linux (PipeWire/PulseAudio, MPRIS D-Bus, `psutil`/`lm-sensors`/GPU e macros compatíveis com Wayland/X11 no Pop!_OS 24.04).
-   - `companion/requirements.txt` usa marcadores PEP 508 (`; sys_platform == "win32"`) para instalação limpa em ambos os SOs.
-3. **Protocolo Companion v1 (`docs/PROTOCOL.md`):**
-   - NDJSON v1 sobre USB CDC (`DTR=True, RTS=False` em `115200` bps), limite 2048 B, timeout 6 s no firmware, validação de esquema e nenhuma execução arbitrária de comandos.
+1. **Firmware único agnóstico de SO (`firmware/`):**
+   - `espressif32 @ 7.1.3`, `M5Cardputer @ 1.1.1`, `M5Unified @ 0.3.1`, `M5GFX @ 0.3.1`, `IRremote @ 5.0.0`, `ArduinoJson @ 7.3.1`.
+   - Zero lógica específica de SO; mesma imagem opera em Windows e Linux via HID padrão e NDJSON v1.
+2. **Macros seguras e personalizáveis (`config/macros.json`, `backends/windows/macros.py`):**
+   - Apenas macros cadastradas localmente por `id` são executadas (IDs desconhecidos são rejeitados com `UNKNOWN`).
+   - Hot-reload automático ao salvar `config/macros.json` sem recompilar firmware nem reiniciar o companion.
+   - Suporte a `mic_mute` (real via `pycaw` `IAudioEndpointVolume`), `screenshot`, `lock_screen`, `switch_window`, `desktop_prev`, `desktop_next`, `hotkey` (Win32 `SendInput` 64-bit), `open_app`, `open_url` e `run_script` (sem `shell=True`).
+   - Grade 2×3 ergonômica no Cardputer usando `Q/W/E` (linha superior) e `A/S/D` (linha inferior), com troca de página por `[`/`]`/`;`/`.`/`Espaço`.
+3. **Telemetria real sem valores fictícios (`backends/windows/telemetry.py`):**
+   - `psutil` (CPU %, RAM % e GB, Disco % e GB livres, tráfego de rede RX/TX em KB/s, uptime, Top 4 processos por CPU/RAM) + `nvidia-smi` (GPU % e temperatura real na GTX 1650).
+   - Temperatura de CPU no Windows reporta `-1` → exibida honestamente como `N/A`.
+   - Tela `4: SYSTEM` dividida em 2 subpáginas (`1/2`: medidores e rede/temp/uptime; `2/2`: Top 4 processos + diagnósticos do Cardputer).
 
 ## Testes Realizados
 
 - [x] Backup 8 MB + `esptool verify_flash` (`verify OK`).
-- [x] Fase 1 (CardDeck Core), Fase 2 (BLE HID) e Fase 3 (Audio Mixer + Now Playing) validadas fisicamente no Cardputer + Windows.
-- [x] Testes unitários do protocolo v1 e arquitetura multiplataforma (`tests/test_protocol.py` + `tests/test_backends.py` — 8/8 OK).
-- [x] Compilação limpa `v0.3.0` (RAM: 20,0% — 65.404 B; Flash: 36,4% — 1.216.249 B).
-- [x] Companion refatorado reiniciado e validado ao vivo em `COM5` (`board=M5Cardputer fw=0.3.0`).
+- [x] Fases 1, 2 e 3 validadas fisicamente no hardware.
+- [x] 9/9 testes unitários passando (`tests/test_protocol.py` + `tests/test_backends.py`), incluindo rejeição de macro não autorizada e coleta real de telemetria.
+- [x] Compilação limpa Fase 4 `v0.4.0` (RAM: 20,3% — 66.460 B; Flash: 36,6% — 1.223.493 B).
+- [x] Auto-reflash via `COM5` → `COM3` (1123,6 kbit/s, hash verificado).
+- [x] Companion `v0.4.0` conectado ao vivo em `COM5` (`board=M5Cardputer fw=0.4.0`, 15 macros em 3 páginas).
+- [ ] Validação física da Fase 4 com o usuário: `3: MACROS` (páginas, `QWE/ASD`, `MIC MUTE`, apps, hotkeys, hot-reload) e `4: SYSTEM` (subpáginas `1/2` e `2/2`, CPU/GPU/RAM/Disco/Rede/Temp/Top procs).
 
-## Roadmap Atualizado
+## Próximos Passos
 
-1. **Fase 4 — Macros e System Monitor (Windows):** macros autorizadas em `config/macros.json` com múltiplas páginas + telemetria real (`psutil`, GPU/sensores disponíveis) integrados aos contratos `MacroBackend` e `TelemetryBackend`.
-2. **Fase 4B — Backend Linux (Pop!_OS 24.04):** implementação completa de `backends/linux/` (PipeWire/PulseAudio, MPRIS D-Bus, `psutil` + `lm-sensors` + GPU, macros compatíveis com Wayland/COSMIC e X11).
-3. **Fase 5 — Hermes:** painel de agentes, cotas e notificações.
+1. Validar fisicamente a **Fase 4 (Macros + System Monitor)** com o usuário.
+2. **Fase 4B — Backend Linux (Pop!_OS 24.04):** implementar `backends/linux/` (PipeWire/PulseAudio, MPRIS D-Bus, `psutil` + `lm-sensors` + GPU, macros compatíveis com Wayland/COSMIC e X11).
+3. **Fase 5 — Hermes:** evolução da integração futura do agente pessoal (cotas, agentes, tarefas e notificações).

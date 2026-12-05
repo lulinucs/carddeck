@@ -35,7 +35,7 @@ void Renderer::showBootSplash(const char* boardName) {
 
     canvas_.setTextSize(1);
     canvas_.setTextColor(theme::kAmberBright, theme::kBg);
-    canvas_.drawString("AUDIO MIXER // PHASE 3", kScreenWidth / 2, 64);
+    canvas_.drawString("MACROS + SYS // PHASE 4", kScreenWidth / 2, 64);
 
     drawSegmentedBar(canvas_, 52, 78, 17, 17, 6, 8, 2, theme::kGreenMid, theme::kGreenFaint);
 

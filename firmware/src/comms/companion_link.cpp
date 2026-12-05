@@ -104,6 +104,17 @@ void CompanionLink::sendAppPinToggle(const char* appId) {
     writeJsonLine(doc);
 }
 
+void CompanionLink::sendMacroRun(const char* macroId) {
+    if (!macroId || macroId[0] == '\0') {
+        return;
+    }
+    JsonDocument doc;
+    doc["v"] = kProtocolVersion;
+    doc["t"] = "macro_run";
+    doc["id"] = macroId;
+    writeJsonLine(doc);
+}
+
 void CompanionLink::sendRefresh() {
     JsonDocument doc;
     doc["v"] = kProtocolVersion;
@@ -172,6 +183,14 @@ void CompanionLink::clearStaleData(AppState& state) {
     state.companion.mixer.selectedChannel = 0;
     state.companion.mixer.scrollOffset = 0;
     state.companion.mixer.selectedAppId[0] = '\0';
+
+    state.companion.macros.pageCount = 0;
+    state.companion.macros.currentPage = 0;
+    state.companion.macros.flashSlot = -1;
+    state.companion.macros.lastAckMsg[0] = '\0';
+
+    state.companion.sys.valid = false;
+    state.companion.sys.topCount = 0;
 }
 
 void CompanionLink::clampMixerSelection(MixerState& mixer) {
@@ -289,6 +308,95 @@ bool CompanionLink::processLine(const char* line, AppState& state, uint32_t nowM
         }
         mixer.appCount = count;
         clampMixerSelection(mixer);
+        return true;
+    }
+
+    if (std::strcmp(type, "macros") == 0) {
+        MacrosDeckState& deck = state.companion.macros;
+        JsonArrayConst pages = doc["pages"].as<JsonArrayConst>();
+        uint8_t pCount = 0;
+        if (!pages.isNull()) {
+            for (JsonObjectConst pObj : pages) {
+                if (pCount >= kMaxMacroPages) {
+                    break;
+                }
+                MacroPage& page = deck.pages[pCount];
+                copyStr(page.name, sizeof(page.name), pObj["name"] | "PAGE");
+                uint8_t iCount = 0;
+                JsonArrayConst items = pObj["items"].as<JsonArrayConst>();
+                if (!items.isNull()) {
+                    for (JsonObjectConst item : items) {
+                        if (iCount >= kMaxMacrosPerPage) {
+                            break;
+                        }
+                        MacroItem& dst = page.items[iCount];
+                        copyStr(dst.id, sizeof(dst.id), item["id"] | "");
+                        copyStr(dst.label, sizeof(dst.label), item["lbl"] | dst.id);
+                        if (dst.id[0] != '\0') {
+                            iCount++;
+                        }
+                    }
+                }
+                page.itemCount = iCount;
+                pCount++;
+            }
+        }
+        deck.pageCount = pCount;
+        if (deck.pageCount == 0) {
+            deck.currentPage = 0;
+        } else if (deck.currentPage >= deck.pageCount) {
+            deck.currentPage = static_cast<uint8_t>(deck.pageCount - 1);
+        }
+        return true;
+    }
+
+    if (std::strcmp(type, "macro_ack") == 0) {
+        MacrosDeckState& deck = state.companion.macros;
+        deck.lastAckOk = doc["ok"] | false;
+        copyStr(deck.lastAckMsg, sizeof(deck.lastAckMsg), doc["msg"] | (deck.lastAckOk ? "OK" : "ERR"));
+        deck.lastAckMs = nowMs;
+        return true;
+    }
+
+    if (std::strcmp(type, "sys") == 0) {
+        SystemTelemetry& sys = state.companion.sys;
+        sys.valid = true;
+        sys.cpuPct = static_cast<int8_t>(doc["cpu"] | -1);
+        sys.gpuPct = static_cast<int8_t>(doc["gpu"] | -1);
+        sys.ramPct = static_cast<int8_t>(doc["ram"] | -1);
+        sys.ramUsedGb = doc["ram_u"] | 0.0f;
+        sys.ramTotalGb = doc["ram_t"] | 0.0f;
+        sys.cpuTempC = static_cast<int16_t>(doc["ctemp"] | -1);
+        sys.gpuTempC = static_cast<int16_t>(doc["gtemp"] | -1);
+        sys.netRxKbps = doc["rx"] | -1;
+        sys.netTxKbps = doc["tx"] | -1;
+        sys.diskFreeGb = doc["disk_f"] | -1;
+        sys.diskPct = static_cast<int8_t>(doc["disk_p"] | -1);
+        sys.uptimeSec = doc["up"] | -1;
+
+        JsonArrayConst top = doc["top"].as<JsonArrayConst>();
+        uint8_t tCount = 0;
+        if (!top.isNull()) {
+            for (JsonObjectConst p : top) {
+                if (tCount >= kMaxTopProcesses) {
+                    break;
+                }
+                TopProcessEntry& dst = sys.top[tCount];
+                copyStr(dst.name, sizeof(dst.name), p["n"] | "");
+                int c = p["c"] | 0;
+                if (c < 0) c = 0;
+                if (c > 100) c = 100;
+                dst.cpuPct = static_cast<uint8_t>(c);
+                int m = p["m"] | 0;
+                if (m < 0) m = 0;
+                if (m > 65535) m = 65535;
+                dst.memMb = static_cast<uint16_t>(m);
+                if (dst.name[0] != '\0') {
+                    tCount++;
+                }
+            }
+        }
+        sys.topCount = tCount;
         return true;
     }
 

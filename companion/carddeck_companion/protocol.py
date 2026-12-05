@@ -87,3 +87,55 @@ def build_state_message(
             for a in apps[:MAX_MIXER_APPS]
         ],
     )
+
+
+def build_macros_message(pages: list[Dict[str, Any]]) -> bytes:
+    clean_pages = []
+    for p in pages[:4]:
+        items = [
+            {
+                "id": to_ascii_label(str(it.get("id", "")), 20),
+                "lbl": to_ascii_label(str(it.get("lbl", "")), 10),
+            }
+            for it in p.get("items", [])[:6]
+            if it.get("id")
+        ]
+        clean_pages.append({"name": to_ascii_label(str(p.get("name", "PAGE")), 10), "items": items})
+    return encode_message("macros", pages=clean_pages)
+
+
+def build_macro_ack(macro_id: str, ok: bool, msg: str) -> bytes:
+    return encode_message(
+        "macro_ack",
+        id=to_ascii_label(macro_id, 20),
+        ok=bool(ok),
+        msg=to_ascii_label(msg, 18),
+    )
+
+
+def build_sys_message(metrics: Dict[str, Any]) -> bytes:
+    top_list = []
+    for proc in metrics.get("top", [])[:4]:
+        top_list.append(
+            {
+                "n": to_ascii_label(str(proc.get("n", "")), 12),
+                "c": int(proc.get("c", 0)),
+                "m": int(proc.get("m", 0)),
+            }
+        )
+    return encode_message(
+        "sys",
+        cpu=int(metrics.get("cpu", -1)),
+        gpu=int(metrics.get("gpu", -1)),
+        ram=int(metrics.get("ram", -1)),
+        ram_u=float(metrics.get("ram_u", 0.0)),
+        ram_t=float(metrics.get("ram_t", 0.0)),
+        ctemp=int(metrics.get("ctemp", -1)),
+        gtemp=int(metrics.get("gtemp", -1)),
+        rx=int(metrics.get("rx", -1)),
+        tx=int(metrics.get("tx", -1)),
+        disk_f=int(metrics.get("disk_f", -1)),
+        disk_p=int(metrics.get("disk_p", -1)),
+        up=int(metrics.get("up", -1)),
+        top=top_list,
+    )

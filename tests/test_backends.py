@@ -42,12 +42,28 @@ class BackendArchitectureTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "win32", "Windows-only backend check")
     def test_windows_backend_factory(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            backend = create_backend(Path(tmp), platform_id="win32")
-            self.assertEqual(backend.capabilities.os_name, "windows")
-            self.assertEqual(backend.capabilities.display_server, "win32")
-            self.assertTrue(backend.capabilities.audio_mixer)
-            backend.close()
+        repo_cfg = Path(__file__).resolve().parents[1] / "config"
+        backend = create_backend(repo_cfg, platform_id="win32")
+        self.assertEqual(backend.capabilities.os_name, "windows")
+        self.assertEqual(backend.capabilities.display_server, "win32")
+        self.assertTrue(backend.capabilities.audio_mixer)
+        self.assertTrue(backend.capabilities.macros)
+        self.assertTrue(backend.capabilities.telemetry)
+
+        # Verify authorized macro registry loads pages & rejects unknown IDs
+        pages = backend.macros.get_protocol_pages()
+        self.assertGreaterEqual(len(pages), 1)
+        ok, msg = backend.macros.execute("unauthorized_arbitrary_cmd")
+        self.assertFalse(ok)
+        self.assertEqual(msg, "UNKNOWN")
+
+        # Verify real telemetry poll returns valid ranges & honest N/A
+        metrics = backend.telemetry.poll()
+        self.assertIsNotNone(metrics)
+        self.assertGreaterEqual(metrics["cpu"], 0)
+        self.assertGreaterEqual(metrics["ram"], 0)
+        self.assertGreaterEqual(metrics["disk_p"], 0)
+        backend.close()
 
 
 if __name__ == "__main__":

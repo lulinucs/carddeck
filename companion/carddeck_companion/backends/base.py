@@ -12,6 +12,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 logger = logging.getLogger("carddeck.backend")
 
 EMPTY_MEDIA: Dict[str, str] = {"st": "NONE", "title": "", "artist": "", "app": ""}
+MAX_MACRO_PAGES = 4
+MAX_MACROS_PER_PAGE = 6
 
 
 @dataclass(frozen=True)
@@ -73,11 +75,100 @@ class FavoritesStore:
         return pinned
 
 
+class MacroRegistry:
+    """Loads and hot-reloads locally authorized macros from config/macros.json."""
+
+    def __init__(self, path: Path, os_name: str) -> None:
+        self._path = path
+        self._os_name = os_name
+        self._mtime: float = -1.0
+        self._pages: List[Dict[str, Any]] = []
+        self._by_id: Dict[str, Dict[str, Any]] = {}
+        self.reload(force=True)
+
+    @property
+    def pages(self) -> List[Dict[str, Any]]:
+        return self._pages
+
+    def get(self, macro_id: str) -> Optional[Dict[str, Any]]:
+        return self._by_id.get(macro_id)
+
+    def resolve_target(self, entry: Dict[str, Any]) -> str:
+        raw = entry.get("target", "")
+        if isinstance(raw, dict):
+            return str(raw.get(self._os_name, "")).strip()
+        return str(raw).strip()
+
+    def reload(self, force: bool = False) -> bool:
+        """Reload macros.json if changed on disk. Returns True if definitions changed."""
+        try:
+            if not self._path.exists():
+                if self._pages or force:
+                    self._pages = []
+                    self._by_id = {}
+                    self._mtime = -1.0
+                    return True
+                return False
+
+            mtime = self._path.stat().st_mtime
+            if not force and mtime == self._mtime:
+                return False
+
+            data = json.loads(self._path.read_text(encoding="utf-8"))
+            raw_pages = data.get("pages", [])
+            if not isinstance(raw_pages, list):
+                return False
+
+            pages: List[Dict[str, Any]] = []
+            by_id: Dict[str, Dict[str, Any]] = {}
+
+            for p in raw_pages[:MAX_MACRO_PAGES]:
+                if not isinstance(p, dict):
+                    continue
+                p_name = str(p.get("name", "PAGE")).strip() or "PAGE"
+                raw_items = p.get("items", [])
+                items: List[Dict[str, Any]] = []
+                if isinstance(raw_items, list):
+                    for item in raw_items[:MAX_MACROS_PER_PAGE]:
+                        if not isinstance(item, dict):
+                            continue
+                        mid = str(item.get("id", "")).strip()
+                        label = str(item.get("label", mid)).strip()
+                        mtype = str(item.get("type", "")).strip().lower()
+                        if not mid or not mtype:
+                            continue
+                        normalized = dict(item)
+                        normalized["id"] = mid
+                        normalized["label"] = label
+                        normalized["type"] = mtype
+                        items.append(normalized)
+                        by_id[mid] = normalized
+                pages.append({"name": p_name, "items": items})
+
+            self._pages = pages
+            self._by_id = by_id
+            self._mtime = mtime
+            logger.info("Loaded %d macro(s) across %d page(s) from %s", len(by_id), len(pages), self._path.name)
+            return True
+        except Exception as exc:
+            logger.warning("Failed to load macros from %s: %s", self._path, exc)
+            return False
+
+    def export_protocol_pages(self) -> List[Dict[str, Any]]:
+        return [
+            {
+                "name": p["name"],
+                "items": [{"id": it["id"], "lbl": it["label"]} for it in p["items"]],
+            }
+            for p in self._pages
+        ]
+
+
 class AudioBackend(ABC):
     """Master and per-application audio control contract."""
 
     def initialize(self) -> None:
-        """Optional thread/runtime setup (e.g. COM init on Windows, Pulse/PipeWire socket on Linux)."""
+        """Optional thread/runtime setup."""
 
     def close(self) -> None:
         """Optional cleanup."""
@@ -123,14 +214,20 @@ class MediaBackend(ABC):
 
 
 class MacroBackend(ABC):
-    """Authorized local macro execution contract (Phase 4)."""
+    """Authorized local macro execution contract."""
+
+    def reload_if_changed(self) -> bool:
+        return False
+
+    def get_protocol_pages(self) -> List[Dict[str, Any]]:
+        return []
 
     def execute(self, macro_id: str) -> Tuple[bool, str]:
-        return (False, "Macros backend not implemented yet")
+        return (False, "UNAVAILABLE")
 
 
 class TelemetryBackend(ABC):
-    """Host telemetry contract (Phase 4 — psutil, lm-sensors, GPU tools)."""
+    """Host telemetry contract (psutil, lm-sensors, GPU tools)."""
 
     def poll(self) -> Optional[Dict[str, Any]]:
         return None
