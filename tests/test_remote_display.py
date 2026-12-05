@@ -98,6 +98,10 @@ class _FakeMedia(MediaBackend):
         self.actions.append("prev")
         return True
 
+    def seek_to(self, position_sec: float) -> bool:
+        self.actions.append(f"seek:{int(position_sec)}")
+        return True
+
     def get_artwork(self) -> Tuple[Optional[bytes], str, int]:
         return (b"\x89PNG\r\n\x1a\nFAKE", "image/png", 1)
 
@@ -341,10 +345,23 @@ class RemoteDisplayTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(self.backend._audio.apps[0]["vol"], 75)
 
-        # Direct media play/pause & next (no Cardputer HID)
+        # Direct media play/pause & seek (no Cardputer HID)
         code, _ = self._post_cmd({"action": "media_play_pause"})
         self.assertEqual(code, 200)
         self.assertIn("play_pause", self.backend._media.actions)
+
+        code, body = self._post_cmd({"action": "media_seek", "pos": 95})
+        self.assertEqual(code, 200)
+        self.assertIn("seek:95", self.backend._media.actions)
+        self.assertIn("clock", body["state"])
+        self.assertIsInstance(body["state"]["clock"]["utc_offset_min"], int)
+
+        # Accent & theme persistence
+        code, body = self._post_cmd({"action": "display_cmd", "cmd": "set_accent", "value": "mint"})
+        self.assertEqual(code, 200)
+        self.assertEqual(body["state"]["display"]["accent"], "mint")
+        reloaded_acc = SharedDisplayState(os_name="windows", config_dir=self.cfg_dir)
+        self.assertEqual(reloaded_acc.get_state_payload()["display"]["accent"], "mint")
 
         # Non-disruptive macro runs directly with allow_hid=False
         code, body = self._post_cmd({"action": "macro_run", "id": "mic_mute"})
@@ -406,6 +423,21 @@ class RemoteDisplayTests(unittest.TestCase):
         lock1.release()
         self.assertTrue(lock2.acquire())
         lock2.release()
+
+    def test_artwork_jpeg_optimization(self) -> None:
+        from io import BytesIO
+        from PIL import Image
+        from carddeck_companion.backends.windows.media import optimize_artwork_bytes
+
+        buf = BytesIO()
+        Image.new("RGBA", (640, 640), (40, 120, 200, 255)).save(buf, format="PNG")
+        raw_png = buf.getvalue()
+        opt_bytes, mime = optimize_artwork_bytes(raw_png)
+        self.assertEqual(mime, "image/jpeg")
+        self.assertTrue(opt_bytes.startswith(b"\xff\xd8\xff"))
+        with Image.open(BytesIO(opt_bytes)) as out_img:
+            self.assertLessEqual(out_img.size[0], 280)
+            self.assertLessEqual(out_img.size[1], 280)
 
 
 if __name__ == "__main__":

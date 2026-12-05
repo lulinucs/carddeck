@@ -4,196 +4,289 @@
   <meta charset="utf-8">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>CardDeck Remote Control</title>
+  <title>CardDeck</title>
   <link rel="stylesheet" href="/style.css">
 </head>
-<body class="theme-dark">
-  <!-- TOP INSTRUMENT & CONTROL BAR -->
+<body class="theme-dark accent-amber">
+  <!-- TOP INSTRUMENT HEADER -->
   <div id="topbar">
     <div class="tb-left">
-      <button id="btn-back-overview" type="button" class="tb-btn tb-btn-back hidden">&lt; OVERVIEW</button>
+      <button id="btn-back-overview" type="button" class="pill-btn pill-primary hidden">&larr; Overview</button>
       <span id="brand-title" class="brand">CARDDECK</span>
-      <span id="badge-view" class="badge badge-green">OVERVIEW</span>
-      <span id="badge-cp" class="badge badge-dim hidden">CP</span>
+      <span id="view-title" class="view-title hidden">Media</span>
+      <span id="pill-live" class="status-pill pill-ok"><span class="dot dot-ok"></span><span id="pill-live-txt">LIVE</span></span>
+      <span id="pill-mouse" class="status-pill hidden"><span class="dot dot-accent"></span><span id="pill-mouse-txt">MOUSE</span></span>
+      <span id="pill-cp" class="status-pill hidden"><span class="dot dot-ok"></span><span id="pill-cp-txt">CP</span></span>
+      <span id="header-toast" class="header-toast hidden"></span>
     </div>
     <div class="tb-right">
-      <button id="btn-theme" type="button" class="tb-btn">LIGHT</button>
-      <button id="btn-blackout" type="button" class="tb-btn">SLEEP</button>
-      <button id="btn-refresh" type="button" class="tb-btn">SYNC</button>
-      <span id="badge-stale" class="badge badge-amber hidden">STALE</span>
-      <span id="badge-server" class="badge badge-green">LIVE</span>
-      <span id="clock-text" class="clock">--:--</span>
+      <span id="clock-wrap" class="clock-wrap">
+        <span id="clock-time" class="clock-time">--:--</span>
+        <span id="clock-date" class="clock-date">---</span>
+      </span>
+      <button id="btn-accent" type="button" class="pill-btn pill-icon-btn" title="Accent"><span id="accent-dot" class="swatch-dot"></span></button>
+      <button id="btn-theme" type="button" class="pill-btn">Light</button>
+      <button id="btn-blackout" type="button" class="pill-btn">Sleep</button>
+      <button id="btn-refresh" type="button" class="pill-btn">Sync</button>
     </div>
   </div>
 
-  <!-- OVERVIEW: 2x2 TOUCHABLE COCKPIT GRID -->
+  <!-- OVERVIEW: ASYMMETRIC BENTO GRID (1280 x 740) -->
   <div id="view-overview" class="stage">
-    <div class="ov-row">
-      <!-- WIDGET 1: MEDIA DECK -->
-      <div id="card-media" class="panel ov-card ov-left" role="button">
-        <div class="panel-hdr">
-          <span class="hdr-title">MEDIA DECK</span>
-          <span id="ov-media-app" class="hdr-tag">TAP TO OPEN</span>
+    <!-- LEFT COLUMN (MEDIA HERO + QUICK MIXER) -->
+    <div class="bento-col bento-left">
+      <!-- BENTO 1: MEDIA HERO -->
+      <div id="card-media" class="card card-media-hero" role="button">
+        <div class="card-hdr">
+          <span class="card-kicker">MEDIA</span>
+          <span id="ov-media-app" class="chip">Idle</span>
+          <span class="card-expand">Expand &rsaquo;</span>
         </div>
-        <div class="now-row">
-          <span id="ov-media-icon" class="play-icon">--</span>
-          <div class="now-text">
-            <div id="ov-media-title" class="track-title">NO ACTIVE MEDIA</div>
-            <div id="ov-media-artist" class="track-artist">WAITING FOR PLAYBACK</div>
+
+        <div class="ov-media-body">
+          <div id="ov-art-frame" class="art-frame art-ov">
+            <img id="ov-art-img" class="art-img hidden" src="" alt="">
+            <div id="ov-art-fallback" class="art-fallback">
+              <svg viewBox="0 0 64 64" width="64" height="64" class="art-svg"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="32" cy="32" r="16" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.45"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg>
+            </div>
+          </div>
+
+          <div class="ov-media-info">
+            <div id="ov-media-state" class="state-chip">IDLE</div>
+            <div id="ov-media-title" class="ov-track-title">Nothing Playing</div>
+            <div id="ov-media-artist" class="ov-track-artist">Waiting for active media session</div>
+            <div id="ov-media-album" class="ov-track-album hidden"></div>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+
+        <!-- LIVE SMOOTH PROGRESS BAR -->
+        <div class="prog-block">
+          <div id="ov-prog-track" class="bar-track bar-track-sm">
+            <div id="ov-prog-fill" class="bar-fill bar-accent"></div>
+          </div>
+          <div class="prog-labels">
+            <span id="ov-prog-cur" class="mono-dim">--:--</span>
+            <span id="ov-prog-dur" class="mono-dim prog-r">--:--</span>
+            <div class="clearfix"></div>
           </div>
         </div>
-        <div id="ov-prog-wrap" class="prog-mini hidden">
-          <div id="ov-prog-bar" class="prog-track"><div id="ov-prog-fill" class="prog-fill"></div></div>
-          <span id="ov-prog-text" class="prog-time">00:00 / 00:00</span>
-        </div>
-        <div class="vol-row">
-          <span class="vol-lbl">MASTER</span>
-          <div id="ov-master-bar" class="seg-bar seg-bar-ov"></div>
-          <span id="ov-master-val" class="vol-val">--%</span>
+
+        <!-- IMMEDIATE TRANSPORT CONTROLS -->
+        <div class="ov-transport-row">
+          <button id="ov-btn-prev" type="button" class="btn-ctl ov-t-btn">
+            <svg viewBox="0 0 24 24" width="22" height="22" class="ico"><path fill="currentColor" d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+          <button id="ov-btn-play" type="button" class="btn-ctl btn-accent ov-t-btn ov-t-play">
+            <span id="ov-play-ico"><svg viewBox="0 0 24 24" width="24" height="24" class="ico"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></span>
+            <span id="ov-play-lbl" class="btn-lbl">Play</span>
+          </button>
+          <button id="ov-btn-next" type="button" class="btn-ctl ov-t-btn">
+            <svg viewBox="0 0 24 24" width="22" height="22" class="ico"><path fill="currentColor" d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+          <button id="ov-btn-mute" type="button" class="btn-ctl ov-t-btn ov-t-last">
+            <span id="ov-mute-lbl">Mute</span>
+          </button>
+          <div class="clearfix"></div>
         </div>
       </div>
 
-      <!-- WIDGET 2: SYSTEM MONITOR -->
-      <div id="card-system" class="panel ov-card ov-right" role="button">
-        <div class="panel-hdr">
-          <span class="hdr-title">SYSTEM MONITOR</span>
-          <span id="ov-sys-up" class="hdr-tag">UP --</span>
+      <!-- BENTO 2: QUICK AUDIO MIXER -->
+      <div id="card-mixer" class="card card-mixer-ov" role="button">
+        <div class="card-hdr">
+          <span class="card-kicker">AUDIO MIXER</span>
+          <span id="ov-mixer-count" class="chip">0 apps</span>
+          <span class="card-expand">Expand &rsaquo;</span>
         </div>
-        <div class="gauge-row">
-          <span class="g-lbl">CPU</span>
-          <div id="ov-cpu-bar" class="seg-bar seg-bar-sys"></div>
-          <span id="ov-cpu-val" class="g-val">N/A</span>
+
+        <div class="ov-master-strip">
+          <span class="ov-master-lbl">Master</span>
+          <div class="ov-master-bar-wrap">
+            <div class="bar-track bar-track-md">
+              <div id="ov-master-fill" class="bar-fill bar-accent"></div>
+            </div>
+          </div>
+          <span id="ov-master-val" class="ov-master-val mono">--%</span>
+          <button id="ov-btn-vdn" type="button" class="btn-ctl btn-sm">&minus;5</button>
+          <button id="ov-btn-vup" type="button" class="btn-ctl btn-sm btn-sm-last">+5</button>
+          <div class="clearfix"></div>
         </div>
-        <div class="gauge-row">
-          <span class="g-lbl">GPU</span>
-          <div id="ov-gpu-bar" class="seg-bar seg-bar-sys"></div>
-          <span id="ov-gpu-val" class="g-val">N/A</span>
-        </div>
-        <div class="gauge-row">
-          <span class="g-lbl">RAM</span>
-          <div id="ov-ram-bar" class="seg-bar seg-bar-sys"></div>
-          <span id="ov-ram-val" class="g-val">N/A</span>
-        </div>
-        <div class="gauge-row">
-          <span class="g-lbl">DSK</span>
-          <div id="ov-dsk-bar" class="seg-bar seg-bar-sys"></div>
-          <span id="ov-dsk-val" class="g-val">N/A</span>
-        </div>
-        <div class="meta-line">
-          <span id="ov-net-text">NET D:-- U:--</span>
-          <span id="ov-tmp-text" class="meta-right">TMP C:N/A G:N/A</span>
-        </div>
+
+        <div id="ov-mixer-list" class="ov-mixer-list"></div>
       </div>
-      <div class="clearfix"></div>
     </div>
 
-    <div class="ov-row ov-row-bottom">
-      <!-- WIDGET 3: AUDIO MIXER -->
-      <div id="card-mixer" class="panel ov-card ov-left" role="button">
-        <div class="panel-hdr">
-          <span class="hdr-title">AUDIO MIXER</span>
-          <span id="ov-mixer-count" class="hdr-tag">0 APPS</span>
+    <!-- RIGHT COLUMN (SYSTEM VITALS + QUICK MACROS) -->
+    <div class="bento-col bento-right">
+      <!-- BENTO 3: SYSTEM VITALS -->
+      <div id="card-system" class="card card-sys-ov" role="button">
+        <div class="card-hdr">
+          <span class="card-kicker">SYSTEM</span>
+          <span id="ov-sys-up" class="chip mono">Up --</span>
+          <span class="card-expand">Expand &rsaquo;</span>
         </div>
-        <div id="ov-mixer-list" class="mixer-list"></div>
+
+        <div class="vitals-grid">
+          <div class="vital-tile vital-l">
+            <div class="vital-top"><span class="vital-lbl">CPU</span><span id="ov-cpu-sub" class="vital-sub mono"></span></div>
+            <div id="ov-cpu-val" class="vital-val mono">--%</div>
+            <div class="bar-track bar-track-sm"><div id="ov-cpu-fill" class="bar-fill"></div></div>
+          </div>
+          <div class="vital-tile vital-r">
+            <div class="vital-top"><span class="vital-lbl">GPU</span><span id="ov-gpu-sub" class="vital-sub mono">--</span></div>
+            <div id="ov-gpu-val" class="vital-val mono">N/A</div>
+            <div class="bar-track bar-track-sm"><div id="ov-gpu-fill" class="bar-fill"></div></div>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+
+        <div class="vitals-grid vitals-grid-b">
+          <div class="vital-tile vital-l">
+            <div class="vital-top"><span class="vital-lbl">RAM</span><span id="ov-ram-sub" class="vital-sub mono">--</span></div>
+            <div id="ov-ram-val" class="vital-val mono">--%</div>
+            <div class="bar-track bar-track-sm"><div id="ov-ram-fill" class="bar-fill"></div></div>
+          </div>
+          <div class="vital-tile vital-r">
+            <div class="vital-top"><span class="vital-lbl">DISK</span><span id="ov-dsk-sub" class="vital-sub mono">--</span></div>
+            <div id="ov-dsk-val" class="vital-val mono">--%</div>
+            <div class="bar-track bar-track-sm"><div id="ov-dsk-fill" class="bar-fill"></div></div>
+          </div>
+          <div class="clearfix"></div>
+        </div>
+
+        <div class="sys-net-strip">
+          <span id="ov-net-text" class="mono-dim">NET &darr;-- &uarr;--</span>
+          <span id="ov-tmp-text" class="mono-dim sys-net-r">TEMP C:N/A G:N/A</span>
+          <div class="clearfix"></div>
+        </div>
       </div>
 
-      <!-- WIDGET 4: MACROS -->
-      <div id="card-macros" class="panel ov-card ov-right" role="button">
-        <div class="panel-hdr">
-          <span class="hdr-title">MACROS</span>
-          <span id="ov-macro-ack" class="hdr-tag">TAP TO OPEN</span>
+      <!-- BENTO 4: QUICK MACROS -->
+      <div id="card-macros" class="card card-macros-ov">
+        <div id="card-macros-hdr" class="card-hdr card-hdr-tap" role="button">
+          <span class="card-kicker">MACROS</span>
+          <span id="ov-macro-ack" class="chip">Ready</span>
+          <span class="card-expand">All &rsaquo;</span>
         </div>
-        <div id="ov-macro-strip" class="macro-strip"></div>
+        <div id="ov-macro-grid" class="ov-macro-grid"></div>
       </div>
-      <div class="clearfix"></div>
     </div>
+    <div class="clearfix"></div>
   </div>
 
-  <!-- DETAILED FULLSCREEN VIEWS -->
+  <!-- EXPANDED FULLSCREEN VIEWS -->
   <div id="view-detail" class="stage hidden">
-    <!-- DETAIL 1: MEDIA DECK -->
+    <!-- DETAIL 1: STUDIO MEDIA PLAYER -->
     <div id="dt-media" class="detail-pane hidden">
-      <div class="panel panel-full">
-        <div class="dt-hdr">
-          <span class="hdr-title dt-title">MEDIA DECK</span>
-          <span id="dt-media-app" class="hdr-tag">--</span>
-        </div>
-
-        <div class="dt-media-top">
-          <div id="dt-art-box" class="art-box hidden">
-            <img id="dt-art-img" class="art-img" src="" alt="">
+      <div class="card card-full">
+        <div class="dt-media-stage">
+          <div id="dt-art-frame" class="art-frame art-dt">
+            <img id="dt-art-img" class="art-img hidden" src="" alt="">
+            <div id="dt-art-fallback" class="art-fallback art-fallback-lg">
+              <svg viewBox="0 0 64 64" width="110" height="110" class="art-svg"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="32" cy="32" r="16" fill="none" stroke="currentColor" stroke-width="1.3" opacity="0.45"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg>
+            </div>
           </div>
+
           <div class="dt-media-meta">
-            <div id="dt-media-status" class="fl-play-badge">IDLE</div>
-            <div id="dt-media-title" class="fl-track-title">NO ACTIVE MEDIA SESSION</div>
-            <div id="dt-media-artist" class="fl-track-artist">WAITING FOR PLAYBACK</div>
-            <div id="dt-media-album" class="fl-track-album hidden"></div>
+            <div class="dt-media-badges">
+              <span id="dt-media-state" class="state-chip">IDLE</span>
+              <span id="dt-media-app" class="chip">System</span>
+            </div>
+            <div id="dt-media-title" class="dt-track-title">Nothing Playing</div>
+            <div id="dt-media-artist" class="dt-track-artist">Waiting for active media session</div>
+            <div id="dt-media-album" class="dt-track-album hidden"></div>
+
+            <!-- SEEKABLE TIMELINE -->
+            <div class="dt-prog-block">
+              <div id="dt-seek-hit" class="seek-hit">
+                <div class="bar-track bar-track-lg">
+                  <div id="dt-prog-fill" class="bar-fill bar-accent"></div>
+                </div>
+              </div>
+              <div class="prog-labels dt-prog-labels">
+                <span id="dt-prog-cur" class="mono">--:--</span>
+                <span id="dt-seek-hint" class="seek-hint hidden">Tap bar to seek</span>
+                <span id="dt-prog-dur" class="mono prog-r">--:--</span>
+                <div class="clearfix"></div>
+              </div>
+            </div>
           </div>
           <div class="clearfix"></div>
         </div>
 
-        <div id="dt-prog-row" class="dt-prog-row hidden">
-          <span id="dt-prog-cur" class="dt-prog-time">00:00</span>
-          <div id="dt-prog-bar" class="seg-bar seg-bar-prog"></div>
-          <span id="dt-prog-dur" class="dt-prog-time dt-prog-right">00:00</span>
-          <div class="clearfix"></div>
-        </div>
-
-        <div class="vol-row vol-row-xl">
-          <span class="vol-lbl">MASTER</span>
-          <div id="dt-master-bar" class="seg-bar seg-bar-xl"></div>
-          <span id="dt-master-val" class="vol-val vol-val-xl">--%</span>
-          <div class="clearfix"></div>
-        </div>
-
-        <div class="dt-media-controls">
-          <div class="ctrl-row">
-            <button id="btn-media-prev" type="button" class="ctrl-btn ctrl-3">&lt;&lt; PREV</button>
-            <button id="btn-media-play" type="button" class="ctrl-btn ctrl-3 ctrl-primary">PLAY / PAUSE</button>
-            <button id="btn-media-next" type="button" class="ctrl-btn ctrl-3 ctrl-last">NEXT &gt;&gt;</button>
+        <!-- BOTTOM STUDIO CONTROLS DOCK -->
+        <div class="dt-media-dock">
+          <div class="dock-transport">
+            <button id="btn-media-prev" type="button" class="btn-ctl dock-btn dock-3">
+              <svg viewBox="0 0 24 24" width="28" height="28" class="ico"><path fill="currentColor" d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+              <span class="btn-lbl">Prev</span>
+            </button>
+            <button id="btn-media-play" type="button" class="btn-ctl btn-accent dock-btn dock-3">
+              <span id="dt-play-ico"><svg viewBox="0 0 24 24" width="28" height="28" class="ico"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></span>
+              <span id="dt-play-lbl" class="btn-lbl">Play</span>
+            </button>
+            <button id="btn-media-next" type="button" class="btn-ctl dock-btn dock-3 dock-last">
+              <span class="btn-lbl">Next</span>
+              <svg viewBox="0 0 24 24" width="28" height="28" class="ico"><path fill="currentColor" d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
             <div class="clearfix"></div>
           </div>
-          <div class="ctrl-row">
-            <button id="btn-vol-down" type="button" class="ctrl-btn ctrl-3">VOL -5%</button>
-            <button id="btn-vol-mute" type="button" class="ctrl-btn ctrl-3">MUTE</button>
-            <button id="btn-vol-up" type="button" class="ctrl-btn ctrl-3 ctrl-last">VOL +5%</button>
-            <div class="clearfix"></div>
+
+          <div class="dock-volume">
+            <div class="dock-vol-top">
+              <span class="card-kicker">MASTER VOLUME</span>
+              <span id="dt-master-val" class="dock-vol-val mono">--%</span>
+              <div class="clearfix"></div>
+            </div>
+            <div class="bar-track bar-track-md dock-vol-bar">
+              <div id="dt-master-fill" class="bar-fill bar-accent"></div>
+            </div>
+            <div class="dock-vol-btns">
+              <button id="btn-vol-down" type="button" class="btn-ctl dock-vbtn">&minus;5%</button>
+              <button id="btn-vol-mute" type="button" class="btn-ctl dock-vbtn">Mute</button>
+              <button id="btn-vol-up" type="button" class="btn-ctl dock-vbtn dock-last">+5%</button>
+              <div class="clearfix"></div>
+            </div>
           </div>
+          <div class="clearfix"></div>
         </div>
       </div>
     </div>
 
-    <!-- DETAIL 2: AUDIO MIXER -->
+    <!-- DETAIL 2: PRO AUDIO MIXER -->
     <div id="dt-mixer" class="detail-pane hidden">
-      <div class="panel panel-full">
-        <div class="dt-hdr">
-          <span class="hdr-title dt-title">AUDIO MIXER</span>
-          <span id="dt-mixer-count" class="hdr-tag">0 APPS</span>
+      <div class="card card-full">
+        <div class="card-hdr">
+          <span class="card-kicker">AUDIO CONSOLE</span>
+          <span id="dt-mixer-count" class="chip">0 apps</span>
         </div>
 
-        <!-- MASTER ROW -->
-        <div class="mx-ctrl-row mx-master-row">
-          <div class="mx-ctrl-info">
-            <span class="mx-ctrl-name">MASTER</span>
-            <div id="mx-master-bar" class="seg-bar seg-bar-mx"></div>
-            <span id="mx-master-val" class="mx-ctrl-val">--%</span>
+        <!-- MASTER CHANNEL -->
+        <div class="ch-row ch-master">
+          <div class="ch-id">
+            <span class="app-ico app-ico-accent">M</span>
+            <span class="ch-name">Master Output</span>
           </div>
-          <div class="mx-ctrl-btns">
-            <button id="btn-mx-master-dn" type="button" class="mx-btn">-5%</button>
-            <button id="btn-mx-master-up" type="button" class="mx-btn">+5%</button>
-            <button id="btn-mx-master-mute" type="button" class="mx-btn mx-btn-mute">MUTE</button>
+          <div class="ch-meter">
+            <div class="bar-track bar-track-lg"><div id="mx-master-fill" class="bar-fill bar-accent"></div></div>
+          </div>
+          <span id="mx-master-val" class="ch-val mono">--%</span>
+          <div class="ch-btns">
+            <button id="btn-mx-master-dn" type="button" class="btn-ctl ch-btn">&minus;5%</button>
+            <button id="btn-mx-master-up" type="button" class="btn-ctl ch-btn">+5%</button>
+            <button id="btn-mx-master-mute" type="button" class="btn-ctl ch-btn ch-btn-mute">Mute</button>
           </div>
           <div class="clearfix"></div>
         </div>
 
-        <!-- PAGINATED APP SLOTS (4 FIXED SLOTS - ZERO JUMPING) -->
-        <div id="dt-mixer-slots" class="mx-slots"></div>
+        <!-- 4 FIXED PAGINATED APP SLOTS -->
+        <div id="dt-mixer-slots" class="ch-slots"></div>
 
-        <!-- PAGINATION BAR -->
+        <!-- PAGINATION -->
         <div class="pager-bar">
-          <button id="btn-mx-prev" type="button" class="pager-btn">&lt;&lt; PREV PAGE</button>
-          <span id="dt-mixer-page" class="pager-lbl">PAGE 1 / 1</span>
-          <button id="btn-mx-next" type="button" class="pager-btn pager-right">NEXT PAGE &gt;&gt;</button>
+          <button id="btn-mx-prev" type="button" class="btn-ctl pager-btn">&larr; Previous</button>
+          <span id="dt-mixer-page" class="pager-lbl mono">Page 1 / 1</span>
+          <button id="btn-mx-next" type="button" class="btn-ctl pager-btn pager-r">Next &rarr;</button>
           <div class="clearfix"></div>
         </div>
       </div>
@@ -201,80 +294,82 @@
 
     <!-- DETAIL 3: SYSTEM MONITOR -->
     <div id="dt-system" class="detail-pane hidden">
-      <div class="panel panel-full">
-        <div class="dt-hdr">
-          <span class="hdr-title dt-title">SYSTEM MONITOR</span>
-          <span id="dt-sys-up" class="hdr-tag">UP --</span>
+      <div class="card card-full">
+        <div class="card-hdr">
+          <span class="card-kicker">SYSTEM MONITOR</span>
+          <span id="dt-sys-up" class="chip mono">Up --</span>
         </div>
-        <div class="fl-sys-left">
-          <div class="gauge-row gauge-row-lg">
-            <span class="g-lbl">CPU</span>
-            <div id="dt-cpu-bar" class="seg-bar seg-bar-lg"></div>
-            <span id="dt-cpu-val" class="g-val">N/A</span>
+
+        <div class="sys-col-l">
+          <div class="sys-gauge-card">
+            <div class="sg-top"><span class="sg-lbl">Processor (CPU)</span><span id="dt-cpu-val" class="sg-val mono">N/A</span></div>
+            <div class="bar-track bar-track-lg"><div id="dt-cpu-fill" class="bar-fill"></div></div>
           </div>
-          <div class="gauge-row gauge-row-lg">
-            <span class="g-lbl">GPU</span>
-            <div id="dt-gpu-bar" class="seg-bar seg-bar-lg"></div>
-            <span id="dt-gpu-val" class="g-val">N/A</span>
+          <div class="sys-gauge-card">
+            <div class="sg-top"><span class="sg-lbl">Graphics (GPU)</span><span id="dt-gpu-val" class="sg-val mono">N/A</span></div>
+            <div class="bar-track bar-track-lg"><div id="dt-gpu-fill" class="bar-fill"></div></div>
           </div>
-          <div class="gauge-row gauge-row-lg">
-            <span class="g-lbl">RAM</span>
-            <div id="dt-ram-bar" class="seg-bar seg-bar-lg"></div>
-            <span id="dt-ram-val" class="g-val">N/A</span>
+          <div class="sys-gauge-card">
+            <div class="sg-top"><span class="sg-lbl">Memory (RAM)</span><span id="dt-ram-val" class="sg-val mono">N/A</span></div>
+            <div class="bar-track bar-track-lg"><div id="dt-ram-fill" class="bar-fill"></div></div>
           </div>
-          <div class="gauge-row gauge-row-lg">
-            <span class="g-lbl">DSK</span>
-            <div id="dt-dsk-bar" class="seg-bar seg-bar-lg"></div>
-            <span id="dt-dsk-val" class="g-val">N/A</span>
+          <div class="sys-gauge-card">
+            <div class="sg-top"><span class="sg-lbl">Storage (Disk)</span><span id="dt-dsk-val" class="sg-val mono">N/A</span></div>
+            <div class="bar-track bar-track-lg"><div id="dt-dsk-fill" class="bar-fill"></div></div>
           </div>
-          <div class="meta-line meta-line-lg">
-            <span id="dt-net-text">NET D:-- U:--</span>
-            <span id="dt-tmp-text" class="meta-right">TMP C:N/A G:N/A</span>
+
+          <div class="sys-meta-cards">
+            <div class="sys-mini-box sys-mini-l">
+              <div class="vital-lbl">NETWORK</div>
+              <div id="dt-net-text" class="sys-mini-val mono">&darr; --  &uarr; --</div>
+            </div>
+            <div class="sys-mini-box sys-mini-r">
+              <div class="vital-lbl">TEMPERATURES</div>
+              <div id="dt-tmp-text" class="sys-mini-val mono">CPU N/A · GPU N/A</div>
+            </div>
+            <div class="clearfix"></div>
           </div>
-          <div id="dt-sys-host" class="sys-host-box">HOST: --</div>
+          <div id="dt-sys-host" class="sys-host-line mono-dim">Host: --</div>
         </div>
-        <div class="fl-sys-right">
-          <div class="proc-hdr"><span>TOP PROCESSES</span><span class="proc-hdr-r">CPU / MEM</span></div>
-          <div id="dt-procs-list" class="procs-list procs-list-lg"></div>
+
+        <div class="sys-col-r">
+          <div class="proc-hdr"><span>Top Processes</span><span class="proc-hdr-r">CPU &nbsp;/&nbsp; Memory</span><div class="clearfix"></div></div>
+          <div id="dt-procs-list" class="procs-list"></div>
         </div>
         <div class="clearfix"></div>
       </div>
     </div>
 
-    <!-- DETAIL 4: MACROS -->
+    <!-- DETAIL 4: MACROS CONTROL SURFACE -->
     <div id="dt-macros" class="detail-pane hidden">
-      <div class="panel panel-full">
-        <div class="dt-hdr">
-          <span class="hdr-title dt-title">MACRO DECK</span>
-          <span id="dt-macro-ack" class="hdr-tag">READY</span>
+      <div class="card card-full">
+        <div class="card-hdr">
+          <span class="card-kicker">MACRO DECK</span>
+          <span id="dt-macro-ack" class="chip">Ready</span>
+          <div id="dt-macro-tabs" class="macro-tabs"></div>
         </div>
 
-        <div id="dt-macro-grid" class="macro-grid"></div>
+        <div id="dt-macro-grid" class="macro-deck-grid"></div>
 
         <div class="pager-bar">
-          <button id="btn-mac-prev" type="button" class="pager-btn">&lt;&lt; PREV PAGE</button>
-          <span id="dt-macro-page" class="pager-lbl">PAGE 1 / 1</span>
-          <button id="btn-mac-next" type="button" class="pager-btn pager-right">NEXT PAGE &gt;&gt;</button>
+          <button id="btn-mac-prev" type="button" class="btn-ctl pager-btn">&larr; Prev Page</button>
+          <span id="dt-macro-page" class="pager-lbl mono">Page 1 / 1</span>
+          <button id="btn-mac-next" type="button" class="btn-ctl pager-btn pager-r">Next Page &rarr;</button>
           <div class="clearfix"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- BOTTOM STATUS FOOTER -->
-  <div id="footer">
-    <span id="footer-host">HOST: --</span>
-    <span id="footer-toast" class="footer-right">READY</span>
-  </div>
-
   <!-- DISRUPTIVE MACRO CONFIRMATION MODAL -->
   <div id="modal-confirm" class="overlay hidden">
-    <div class="confirm-box">
-      <div class="confirm-title">CONFIRM ACTION</div>
-      <div id="confirm-label" class="confirm-sub">LOCK PC?</div>
-      <div class="confirm-btns">
-        <button id="btn-confirm-cancel" type="button" class="ctrl-btn confirm-btn">CANCEL</button>
-        <button id="btn-confirm-ok" type="button" class="ctrl-btn confirm-btn confirm-danger">CONFIRM</button>
+    <div class="modal-card">
+      <div class="modal-kicker">CONFIRM ACTION</div>
+      <div id="confirm-label" class="modal-title">Execute Lock PC?</div>
+      <div class="modal-sub">This action affects the host computer session immediately.</div>
+      <div class="modal-actions">
+        <button id="btn-confirm-cancel" type="button" class="btn-ctl modal-btn">Cancel</button>
+        <button id="btn-confirm-ok" type="button" class="btn-ctl modal-btn modal-danger">Confirm</button>
         <div class="clearfix"></div>
       </div>
     </div>
@@ -282,16 +377,17 @@
 
   <!-- OFFLINE / RECOVERY OVERLAY -->
   <div id="overlay-offline" class="overlay hidden">
-    <div class="offline-box">
-      <div class="offline-title">CARDDECK COMPANION OFFLINE</div>
-      <div id="offline-reason" class="offline-sub">LINK LOST — WAITING FOR SERVER RECOVERY</div>
-      <div id="offline-retry" class="offline-retry">RETRYING...</div>
+    <div class="modal-card">
+      <div class="modal-kicker">CONNECTION LOST</div>
+      <div class="modal-title">CardDeck Companion Offline</div>
+      <div id="offline-reason" class="modal-sub">Waiting for local server recovery...</div>
+      <div id="offline-retry" class="mono modal-retry">Retrying...</div>
     </div>
   </div>
 
-  <!-- SOFTWARE BLACKOUT REST SCREEN (SINGLE TAP TO WAKE) -->
+  <!-- SOFTWARE BLACKOUT REST SCREEN (SINGLE TAP / CLICK TO WAKE) -->
   <div id="overlay-blackout" class="blackout hidden">
-    <div class="blackout-hint">TAP SCREEN TO WAKE</div>
+    <div class="blackout-hint">TAP OR CLICK TO WAKE</div>
   </div>
 
   <script src="/app.js"></script>

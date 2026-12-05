@@ -5,24 +5,18 @@ Plataforma **multiplataforma (Windows validado; arquitetura Linux / Pop!_OS 24.0
 - **Fluxo principal (`v0.6.0`):** `PC ↔ Companion ↔ Tablet Genesis (1280 × 800, Android 4.2.2)` — operação 100% independente, rápida e autônoma, sem depender de Bluetooth nem do Cardputer.
 - **Periférico opcional e independente:** `M5Stack Cardputer (ESP32-S3)` com firmware único agnóstico de SO (`USB HID/CDC` e `BLE HID/GATT`).
 
-## Estado Atual — Consolidação `v0.6.0`
+## Estado Atual — Visual Evolution `v0.7.0`
 
-- **Companion permanente em segundo plano (Windows):** serviço silencioso (`pythonw.exe`) na sessão do usuário via Agendador de Tarefas ([companion/manage.ps1](companion/manage.ps1)), com inicialização automática no login, reinicialização automática em falhas, instância única (`CreateMutexW` / `flock`) e logs rotativos (`1 MB × 3`).
+- **Companion permanente em segundo plano (Windows):** serviço silencioso (`pythonw.exe`) na sessão do usuário via Agendador de Tarefas ([companion/manage.ps1](companion/manage.ps1)), com inicialização automática no login, reinicialização automática em falhas, instância única (`CreateMutexW` / `flock`), logs rotativos (`1 MB × 3`) e CPU média de **`0,70%`**.
 - **Auditoria e otimização de desempenho (antes vs. depois no Windows):**
-  - CPU do companion em execução: **`21,93%` → `0,90%`** (**24,4× menos CPU**).
-  - Coleta de processos: **`1.973 ms` → `11,1 ms`** (`NtQuerySystemInformation` em syscall única — **178× mais rápido**).
+  - CPU do companion em execução: **`21,93%` → `0,70%`** (**31× menos CPU**).
+  - Coleta de processos: **`1.973 ms` → `11,1 ms`** (`NtQuerySystemInformation` — **178× mais rápido**).
   - Coleta de GPU: **`112,6 ms` → `2,4 ms`** (`nvml.dll` direto, com fallback `nvidia-smi` — **47× mais rápido**).
-  - Telemetria completa: **`1.939 ms` (bloqueante) → `15,9 ms` em thread separada (0 ms de bloqueio)**.
-  - Execução de comando de volume via HTTP (`POST /api/cmd`): **`17,8 ms` no servidor** (**< 20 ms** ponta a ponta).
-- **Remote Display interativo touch-first (`1280 × 800`, Android `4.2.2` / API 17):**
-  - APK quiosque próprio ([tablet/android-kiosk/](tablet/android-kiosk/), **`24,4 KB`**, zero dependências externas, **`31,4 MB` RAM PSS**), descoberta automática UDP `47322`, recuperação offline nativa e autenticação local provisionada via USB ADB (cookie `HttpOnly` + anti-CSRF + rate limit).
-  - **Mouse Bridge nativo (Etapa 1 — opcional, desativado por padrão):** canal TCP autenticado de baixa latência (`:47323`, `30 Hz` coalescido, cliques ordenados via `MotionEvent` local na WebView e cursor nativo em overlay sem permissões especiais). Ative com `.\companion\manage.ps1 install -EnableMouseBridge` e alterne com `Ctrl + Alt + G` (emergência: `Ctrl + Alt + Esc`). Veja [docs/MOUSE_BRIDGE.md](docs/MOUSE_BRIDGE.md).
-  - **4 telas reais** (Hermes adiado para a próxima sprint):
-    1. **Media Deck:** capa do álbum em cache, progresso, volume master e 6 botões grandes (`PREV`, `PLAY/PAUSE`, `NEXT`, `-5%`, `MUTE`, `+5%`) via WinRT SMTC / Win32 direto.
-    2. **Audio Mixer:** Master + apps paginados (ordem estável, `-5%`, `+5%`, `MUTE`).
-    3. **System Monitor:** CPU, GPU, RAM, Disco, Rede, Temperaturas, Uptime e Top 8 processos em tela cheia.
-    4. **Macros:** grade 2×3 paginada ([config/macros.json](config/macros.json)) com execução direta no companion e confirmação explícita para ações disruptivas (`LOCK PC`).
-  - **Temas `DARK` (CRT) e `LIGHT` (LCD industrial diurno anti-reflexo)** com troca instantânea sem recarregar e persistência em `config/display_prefs.json`, além de blackout por software dispensável com toque simples.
+  - Execução de comando de volume via HTTP (`POST /api/cmd`): **`17,8 ms`** no servidor.
+- **Interface CardDeck Studio (`1280 × 800`, Android `4.2.2` / WebKit legado — zero frameworks):**
+  - **Bento Grid assimétrico** com controle imediato no Overview (Media Hero com capa otimizada `~21 KB JPEG`, progresso com interpolação suave + click-to-seek real via SMTC, Quick Mixer, System Vitals 2×2 e Quick Macros 2×3) + 4 visões expandidas dedicadas e relógio/data sincronizados pelo companion (corrigindo o fuso antigo do Android 4.2.2).
+  - **Temas `Dark` (Obsidian Studio), `Light` (Matte Paper) e `Retro` (CRT)** + **4 cores de destaque** (`Amber`, `Mint`, `Red`, `Blue`) persistentes em `config/display_prefs.json`.
+  - APK quiosque próprio ([tablet/android-kiosk/](tablet/android-kiosk/), **`24,4 KB`**, zero dependências externas, **`31,4 MB` RAM PSS**, inalterado nesta sprint), descoberta automática UDP `47322`, autenticação local por token/cookie `HttpOnly` HMAC persistente e **Mouse Bridge nativo (Etapa 1)** (`Ctrl + Alt + G` / emergência `Ctrl + Alt + Esc` — [docs/MOUSE_BRIDGE.md](docs/MOUSE_BRIDGE.md)).
 - **Backup de fábrica do Cardputer (8 MB):** preservado localmente e validado por SHA-256 + `esptool verify_flash` ([docs/BACKUP_RESTORE.md](docs/BACKUP_RESTORE.md)).
 
 ## Gerenciamento Permanente do Companion

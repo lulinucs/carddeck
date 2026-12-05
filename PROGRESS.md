@@ -1,8 +1,15 @@
 # CardDeck — Progresso, Decisões Técnicas e Matriz de Validação
 
-## Estado Atual — Consolidação `v0.6.0` + Mouse Bridge Etapa 1 (`v0.6.1`)
+## Estado Atual — Visual Evolution & Correções Multimídia (`v0.7.0`)
 
-- **Versões baseline preservadas:** tags Git `v0.5.0` (`5ba2297`) e `v0.6.0` (`18f846f`).
+- **Versões baseline preservadas:** tags Git `v0.5.0`, `v0.6.0` e `v0.6.1`.
+- **Correções multimídia e relógio validadas ao vivo:**
+  - **Capas Spotify/SMTC:** limite aumentado `256 KB → 4 MB`, retry na troca de faixa, loop WinRT em thread MTA dedicada e transcodificação única via `Pillow` (`648 KB PNG → ~21,4 KB JPEG 280×280`, 30× menor) + fallback SVG elegante.
+  - **Timeline real + seek:** cálculo `position + (now_utc - last_updated_time) * rate` em `PLAY`, congelamento em `PAUSE`, interpolação suave local (`1 s`) e click-to-seek (`media_seek`) quando `is_playback_position_enabled = True`.
+  - **Relógio do companion:** sincronizado via `clock.epoch_ms` + `clock.utc_offset_min` do PC (imune ao tzdata 2013 / horário de verão antigo do Android 4.2.2).
+- **Redesign CardDeck Studio (`v0.7.0`, zero alterações no APK `24,4 KB`):**
+  - Bento Grid assimétrico com controle imediato no Overview + 4 visões expandidas refinadas (`Media`, `Mixer`, `Macros`, `System`) + temas `Dark` / `Light` / `Retro` + 4 cores de destaque (`Amber`, `Mint`, `Red`, `Blue`).
+  - Desempenho medido: CPU do companion **`0,70%`**, bundle web **`90,3 KB`** em **`11,1 ms`**, **21/21 testes unitários OK**.
 - **Mouse Bridge Nativo — Etapa 1 (Atalho Manual, opcional, desativado por padrão em `config/mouse_bridge.json`):**
   - Captura Windows (`WH_MOUSE_LL` somente quando ativo + `RegisterHotKey` `Ctrl+Alt+G` / emergência `Ctrl+Alt+Esc` + liberação em suspensão/queda/timeout) e scaffold Linux preparados.
   - Canal TCP autenticado LAN-only (`:47323`, `TCP_NODELAY`, `30 Hz` coalescido, cliques ordenados, heartbeat `1 s` / timeout `2,5 s`).

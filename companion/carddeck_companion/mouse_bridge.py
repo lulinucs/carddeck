@@ -516,12 +516,17 @@ class MouseBridgeServer:
             if sock is None:
                 continue
 
-            # Watchdog: heartbeat timeout -> release capture & close dead socket
-            if (now - last_ack) > self._cfg.heartbeat_timeout_s:
+            # Watchdog: tight timeout while actively captured (2.5s), relaxed while idle (6s)
+            effective_timeout = (
+                self._cfg.heartbeat_timeout_s
+                if captured
+                else max(6.0, self._cfg.heartbeat_timeout_s * 2.5)
+            )
+            if (now - last_ack) > effective_timeout:
                 logger.warning(
                     "Mouse Bridge heartbeat timeout (%.1fs > %.1fs) — releasing PC mouse!",
                     now - last_ack,
-                    self._cfg.heartbeat_timeout_s,
+                    effective_timeout,
                 )
                 self._handle_client_disconnect("heartbeat timeout")
                 continue

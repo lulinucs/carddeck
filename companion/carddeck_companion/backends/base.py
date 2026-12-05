@@ -19,6 +19,10 @@ EMPTY_MEDIA: Dict[str, Any] = {
     "app": "",
     "pos": -1,
     "dur": -1,
+    "tl_ts": 0,
+    "timeline_valid": False,
+    "can_seek": False,
+    "rate": 1.0,
     "art_rev": 0,
 }
 MAX_MACRO_PAGES = 4
@@ -253,6 +257,10 @@ class MediaBackend(ABC):
 
     def prev_track(self) -> bool:
         """Skip to previous track directly via OS media API."""
+        return False
+
+    def seek_to(self, position_sec: float) -> bool:
+        """Seek playback position (seconds) when supported by active session."""
         return False
 
     def get_artwork(self) -> Tuple[Optional[bytes], str, int]:

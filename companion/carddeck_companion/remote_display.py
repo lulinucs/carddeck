@@ -7,6 +7,7 @@ directly against the local OS backend — completely independent of Cardputer/Bl
 
 from __future__ import annotations
 
+from datetime import datetime
 import hashlib
 import hmac
 import ipaddress
@@ -37,7 +38,8 @@ DEFAULT_VOL_STEP = 5
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 VALID_SCREENS = ("MEDIA", "MIXER", "MACROS", "SYSTEM")
-VALID_THEMES = ("dark", "light")
+VALID_THEMES = ("dark", "light", "retro")
+VALID_ACCENTS = ("amber", "mint", "red", "blue")
 
 MAX_POST_BODY_BYTES = 4096
 RATE_LIMIT_BURST = 25.0
@@ -207,7 +209,8 @@ class SharedDisplayState:
             "active_screen": "MEDIA",
             "blackout": False,
             "show_details": True,
-            "theme": "dark",           # dark | light
+            "theme": "dark",           # dark | light | retro
+            "accent": "amber",         # amber | mint | red | blue
             "vol_step": max(1, min(20, int(vol_step))),
             "refresh_seq": 0,
         }
@@ -245,6 +248,9 @@ class SharedDisplayState:
             theme = str(data.get("theme", "dark")).strip().lower()
             if theme in VALID_THEMES:
                 self._display["theme"] = theme
+            accent = str(data.get("accent", "amber")).strip().lower()
+            if accent in VALID_ACCENTS:
+                self._display["accent"] = accent
             step = data.get("vol_step")
             if isinstance(step, int) and 1 <= step <= 20:
                 self._display["vol_step"] = step
@@ -258,6 +264,7 @@ class SharedDisplayState:
             self._prefs_path.parent.mkdir(parents=True, exist_ok=True)
             payload = {
                 "theme": self._display["theme"],
+                "accent": self._display["accent"],
                 "vol_step": self._display["vol_step"],
             }
             self._prefs_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -336,6 +343,15 @@ class SharedDisplayState:
                 theme = value.strip().lower()
                 if theme in VALID_THEMES and self._display["theme"] != theme:
                     self._display["theme"] = theme
+                    self._save_prefs()
+            elif c == "cycle_accent":
+                idx = VALID_ACCENTS.index(self._display["accent"]) if self._display["accent"] in VALID_ACCENTS else 0
+                self._display["accent"] = VALID_ACCENTS[(idx + 1) % len(VALID_ACCENTS)]
+                self._save_prefs()
+            elif c == "set_accent":
+                acc = value.strip().lower()
+                if acc in VALID_ACCENTS and self._display["accent"] != acc:
+                    self._display["accent"] = acc
                     self._save_prefs()
             elif c == "refresh":
                 self._display["refresh_seq"] += 1
@@ -418,25 +434,42 @@ class SharedDisplayState:
             }
             self._sys_rev += 1
 
-    def get_state_payload(self) -> Dict[str, Any]:
+    def get_state_payload(self, mouse_bridge_info: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        now_local = datetime.now().astimezone()
+        utc_off = now_local.utcoffset()
+        utc_offset_min = int(round(utc_off.total_seconds() / 60.0)) if utc_off is not None else 0
+        now_ms = int(now_local.timestamp() * 1000)
+
         with self._lock:
             active_screen = (
                 self._display["active_screen"]
                 if self._display["view_mode"] == "FOLLOW"
                 else self._device["mode"]
             )
+            mb = mouse_bridge_info if mouse_bridge_info is not None else {"enabled": False, "connected": False, "captured": False}
             return {
                 "v": PROTOCOL_VERSION,
                 "rev": self._rev,
                 "macros_rev": self._macros_rev,
-                "server_ts": int(time.time() * 1000),
+                "server_ts": now_ms,
                 "server_up": int(time.time() - self._start_ts),
+                "clock": {
+                    "epoch_ms": now_ms,
+                    "utc_offset_min": utc_offset_min,
+                    "tz": now_local.tzname() or "",
+                },
+                "mouse_bridge": {
+                    "enabled": bool(mb.get("enabled", False)),
+                    "connected": bool(mb.get("connected", False)),
+                    "captured": bool(mb.get("captured", False)),
+                },
                 "display": {
                     "view_mode": self._display["view_mode"],
                     "active_screen": active_screen,
                     "blackout": self._display["blackout"],
                     "show_details": self._display["show_details"],
                     "theme": self._display["theme"],
+                    "accent": self._display["accent"],
                     "vol_step": self._display["vol_step"],
                     "refresh_seq": self._display["refresh_seq"],
                 },
@@ -716,7 +749,8 @@ class RemoteDisplayServer:
                 elif path == "/app.js":
                     self._send_asset("app.js", "application/javascript; charset=utf-8")
                 elif path == "/api/state":
-                    self._send_json(state.get_state_payload())
+                    mb_info = mouse_stats_provider() if mouse_stats_provider is not None else None
+                    self._send_json(state.get_state_payload(mouse_bridge_info=mb_info))
                 elif path == "/api/telemetry":
                     self._send_json(state.get_telemetry_payload())
                 elif path == "/api/static":
@@ -829,12 +863,13 @@ class RemoteDisplayServer:
                 t0 = time.perf_counter()
                 ok, msg, status_code = action_handler(action.strip(), body)
                 latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+                mb_info = mouse_stats_provider() if mouse_stats_provider is not None else None
                 self._send_json(
                     {
                         "ok": ok,
                         "msg": msg,
                         "latency_ms": latency_ms,
-                        "state": state.get_state_payload(),
+                        "state": state.get_state_payload(mouse_bridge_info=mb_info),
                     },
                     status=HTTPStatus(status_code),
                 )

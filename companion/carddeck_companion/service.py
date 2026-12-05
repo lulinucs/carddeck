@@ -54,6 +54,7 @@ ALLOWED_HTTP_ACTIONS = frozenset(
         "media_play_pause",
         "media_next",
         "media_prev",
+        "media_seek",
         "master_vol",
         "master_mute",
         "app_vol",
@@ -311,6 +312,16 @@ class CompanionService:
                 self._media_wake.set()
                 return (ok, "PREV TRACK" if ok else "MEDIA ERR", 200 if ok else 500)
 
+            if action == "media_seek":
+                pos = params.get("pos")
+                if not isinstance(pos, (int, float)) or isinstance(pos, bool) or pos < 0 or pos > 86400:
+                    return (False, "INVALID POSITION", 400)
+                ok = self._backend.media.seek_to(float(pos))
+                if ok:
+                    self._media_wake.set()
+                    return (True, "SEEK OK", 200)
+                return (False, "SEEK UNSUPPORTED", 400)
+
             if action == "macro_run":
                 macro_id = params.get("id")
                 if not isinstance(macro_id, str) or not macro_id.strip() or len(macro_id) > 48:
@@ -331,6 +342,8 @@ class CompanionService:
                 allowed_cmds = {
                     "toggle_theme",
                     "set_theme",
+                    "cycle_accent",
+                    "set_accent",
                     "toggle_blackout",
                     "set_blackout",
                     "toggle_view",
@@ -351,7 +364,13 @@ class CompanionService:
                     self._media_wake.set()
                     if self._backend.macros.reload_if_changed():
                         self._sync_macros(push_to_device=True)
-                return (True, f"THEME:{disp['theme'].upper()}" if "theme" in c else "DISPLAY OK", 200)
+                if "theme" in c:
+                    msg = f"THEME:{disp['theme'].upper()}"
+                elif "accent" in c:
+                    msg = f"ACCENT:{disp['accent'].upper()}"
+                else:
+                    msg = "DISPLAY OK"
+                return (True, msg, 200)
         except Exception as exc:
             logger.warning("HTTP action %s failed: %s", action, exc)
             return (False, "INTERNAL ERROR", 500)

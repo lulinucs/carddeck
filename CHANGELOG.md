@@ -1,5 +1,19 @@
 # Changelog — CardDeck
 
+## [0.7.0] — 2026-12-05 (Visual Evolution & Correções Multimídia)
+
+### Correções Multimídia e Relógio (Root Causes Diagnosticados ao Vivo)
+- **Capas do Spotify / SMTC corrigidas:** diagnosticado ao vivo que músicas do Spotify chegam via Windows SMTC como PNG `640×640` de ~`648 KB`, ultrapassando o antigo limite de `256 KB` (enquanto podcasts vinham em JPEG menor). Limite elevado para `4 MB`, retry automático na troca de faixa, thread dedicada WinRT MTA (evitando deadlock com `comtypes` STA) e otimização única por faixa via `Pillow` (`648 KB PNG → ~21 KB JPEG 280×280`, **30× menor** para o Android 4.2.2) com fallback visual SVG elegante.
+- **Barra de progresso real + click-to-seek:** corrigido cálculo da timeline SMTC somando o tempo decorrido desde `last_updated_time * playback_rate` quando `PLAY` (congelando em `PAUSE`), expondo `timeline_valid` e `can_seek`, interpolação local suave a cada `1 s` no cliente e suporte a **seek por clique** (`POST /api/cmd` `media_seek`) quando a sessão multimídia suporta `is_playback_position_enabled`.
+- **Relógio sincronizado pelo companion:** eliminada a diferença de +1 hora causada pela base de fusos de 2013 do Android 4.2.2 (horário de verão brasileiro obsoleto), utilizando o horário e offset UTC reais do computador (`clock.epoch_ms` + `clock.utc_offset_min`) com atualização local contínua.
+
+### Redesign Visual Completo — CardDeck Studio (100% WebKit 534 / Android 4.2.2)
+- Identidade visual própria de instrumento dedicado em **Bento Grid assimétrico (`1280 × 800`)**, tipografia `Roboto`/`Droid Sans` + monospace tabular, zero frameworks, zero fontes remotas, zero alterações necessárias no APK (`24,4 KB`).
+- **Overview com controle imediato:** Hero de Mídia (capa `162×162`, progresso ao vivo, `Prev`/`Play-Pause`/`Next`/`Mute`), Quick Audio Mixer (Master `-5`/`+5` + top apps), System Vitals 2×2 e Quick Macros 2×3 clicáveis + header unificado com relógio/data, status `LIVE`, `MOUSE` e `CP`.
+- **4 telas expandidas refinadas:** Studio Media Player (capa `292×292`, barra seekable e dock), Pro Audio Console (canais com ícones monograma e ordem estável), Macros Control Surface (ícones SVG inline + abas de páginas + confirmação modal) e System Monitor (medidores limpos + Top 8 processos).
+- **Temas e cor de destaque:** `Dark` (Obsidian Studio), `Light` (Matte Paper diurno) e `Retro` (CRT clássico preservado) + 4 cores de destaque persistentes (`Amber`, `Mint`, `Red`, `Blue`).
+- **Desempenho mantido:** CPU do companion em **`0,70%`**, bundle web total de **`90,3 KB`** carregado em **`11,1 ms`**, **21/21 testes unitários passando**.
+
 ## [0.6.1] — 2026-12-05 (Mouse Bridge Nativo — Etapa 1: Atalho Manual MVP)
 
 ### Mouse Bridge Nativo (opcional, desativado por padrão)
