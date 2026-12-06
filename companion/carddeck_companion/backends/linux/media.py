@@ -8,8 +8,10 @@ Fallback path: `playerctl` CLI when `dbus-next` is unavailable.
 from __future__ import annotations
 
 import asyncio
+import base64
 import io
 import logging
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,19 +30,28 @@ _MPRIS_PATH = "/org/mpris/MediaPlayer2"
 _MPRIS_ROOT_IFACE = "org.mpris.MediaPlayer2"
 _MPRIS_PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
 _DBUS_PROPS_IFACE = "org.freedesktop.DBus.Properties"
+_MPRIS_PROPS_MATCH_RULE = (
+    "type='signal',"
+    "interface='org.freedesktop.DBus.Properties',"
+    "member='PropertiesChanged',"
+    "path='/org/mpris/MediaPlayer2'"
+)
 
 _MAX_ARTWORK_READ_BYTES = 4 * 1024 * 1024
 _ARTWORK_TARGET_PX = 280
 _ARTWORK_JPEG_QUALITY = 84
+_ARTWORK_MAX_RETRIES = 6
+_SIGNAL_ART_CACHE_LIMIT = 32
 
 try:
-    from dbus_next import Variant  # type: ignore
+    from dbus_next import MessageType, Variant  # type: ignore
     from dbus_next.aio import MessageBus  # type: ignore
     from dbus_next.constants import BusType  # type: ignore
     from dbus_next.message import Message  # type: ignore
 
     _DBUS_NEXT_AVAILABLE = True
 except Exception:
+    MessageType = None  # type: ignore
     _DBUS_NEXT_AVAILABLE = False
 
 try:
@@ -139,10 +150,86 @@ def optimize_artwork_bytes(raw: bytes) -> Tuple[bytes, str]:
     return (raw, _detect_image_mime(raw))
 
 
-def _fetch_artwork_url(art_url: str) -> Optional[bytes]:
-    if not art_url:
+def _normalize_art_url(art_url: str) -> str:
+    clean = (art_url or "").strip()
+    if not clean:
+        return ""
+    # Spotify's Linux desktop client occasionally reports open.spotify.com/image/<id>
+    # instead of the actual i.scdn.co CDN host.
+    if clean.startswith("https://open.spotify.com/image/"):
+        return "https://i.scdn.co/image/" + clean[len("https://open.spotify.com/image/") :]
+    if clean.startswith("http://open.spotify.com/image/"):
+        return "https://i.scdn.co/image/" + clean[len("http://open.spotify.com/image/") :]
+    return clean
+
+
+def _file_stamp(path: Path) -> Optional[Tuple[str, int, int, int]]:
+    try:
+        st = path.stat()
+        if not path.is_file() or st.st_size <= 0 or st.st_size > _MAX_ARTWORK_READ_BYTES:
+            return None
+        return (str(path), int(st.st_ino), int(st.st_mtime_ns), int(st.st_size))
+    except OSError:
         return None
-    parsed = urlparse(art_url.strip())
+
+
+def _firefox_mpris_dirs() -> List[Path]:
+    home = Path.home()
+    xdg_cfg = Path(os.environ.get("XDG_CONFIG_HOME") or (home / ".config"))
+    candidates = [
+        xdg_cfg / "mozilla" / "firefox" / "firefox-mpris",
+        home / ".config" / "mozilla" / "firefox" / "firefox-mpris",
+        home / ".mozilla" / "firefox" / "firefox-mpris",
+        home / ".var" / "app" / "org.mozilla.firefox" / "config" / "mozilla" / "firefox" / "firefox-mpris",
+        home / ".var" / "app" / "org.mozilla.firefox" / ".mozilla" / "firefox" / "firefox-mpris",
+        home / "snap" / "firefox" / "common" / ".config" / "mozilla" / "firefox" / "firefox-mpris",
+        home / "snap" / "firefox" / "common" / ".mozilla" / "firefox" / "firefox-mpris",
+    ]
+    seen: set[str] = set()
+    existing: List[Path] = []
+    for d in candidates:
+        key = str(d)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            if d.is_dir():
+                existing.append(d)
+        except OSError:
+            continue
+    return existing
+
+
+def _find_firefox_mpris_artwork(
+    pid: Optional[int] = None,
+    dirs: Optional[List[Path]] = None,
+) -> Optional[Tuple[Path, Tuple[str, int, int, int]]]:
+    """Locate Firefox's local MPRIS cached cover file (`<pid>_<seq>.png`) when D-Bus drops `mpris:artUrl`."""
+    search_dirs = dirs if dirs is not None else _firefox_mpris_dirs()
+    pattern = f"{int(pid)}_*" if (isinstance(pid, int) and pid > 0) else "*_*"
+    best: Optional[Tuple[int, str, Path, Tuple[str, int, int, int]]] = None
+    for d in search_dirs:
+        try:
+            for entry in d.glob(pattern):
+                stamp = _file_stamp(entry)
+                if stamp is None:
+                    continue
+                mtime_ns = stamp[2]
+                cand = (mtime_ns, entry.name, entry, stamp)
+                if best is None or cand[:2] > best[:2]:
+                    best = cand
+        except OSError:
+            continue
+    if best is None:
+        return None
+    return (best[2], best[3])
+
+
+def _fetch_artwork_url(art_url: str) -> Optional[bytes]:
+    clean = _normalize_art_url(art_url)
+    if not clean:
+        return None
+    parsed = urlparse(clean)
     scheme = (parsed.scheme or "").lower()
     try:
         if scheme == "file":
@@ -153,10 +240,21 @@ def _fetch_artwork_url(art_url: str) -> Optional[bytes]:
             if size <= 0 or size > _MAX_ARTWORK_READ_BYTES:
                 return None
             return path.read_bytes()
+        if scheme == "data":
+            header, sep, payload = clean.partition(",")
+            if not sep or ";base64" not in header.lower():
+                return None
+            # Quick bound check before decoding
+            if len(payload) > (_MAX_ARTWORK_READ_BYTES * 4 // 3) + 64:
+                return None
+            raw = base64.b64decode(payload, validate=False)
+            if 0 < len(raw) <= _MAX_ARTWORK_READ_BYTES:
+                return raw
+            return None
         if scheme in ("http", "https"):
-            # Reject private/loopback SSRF edge cases? Actually local MPRIS players like
-            # Spotify use https://i.scdn.co/... and local servers may use http://127.0.0.1.
-            req = Request(art_url, headers={"User-Agent": "CardDeckCompanion/1.0"})
+            # Local MPRIS players like Spotify use https://i.scdn.co/... and local
+            # servers may use http://127.0.0.1.
+            req = Request(clean, headers={"User-Agent": "CardDeckCompanion/1.0"})
             with urlopen(req, timeout=3.0) as resp:
                 data = resp.read(_MAX_ARTWORK_READ_BYTES + 1)
                 if 0 < len(data) <= _MAX_ARTWORK_READ_BYTES:
@@ -171,6 +269,7 @@ class LinuxMediaBackend(MediaBackend):
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self._art_lock = threading.Lock()
         self._playerctl = shutil.which("playerctl")
         self._dbus_available = _DBUS_NEXT_AVAILABLE
         self._available = bool(self._dbus_available or self._playerctl)
@@ -185,7 +284,17 @@ class LinuxMediaBackend(MediaBackend):
         self._last_dur_sec: float = 0.0
         self._last_can_seek: bool = False
 
-        self._art_key: Tuple[str, str, str, str] = ("", "", "", "")
+        # Accessed exclusively on the asyncio D-Bus thread
+        self._signal_art_urls: Dict[Tuple[str, str], str] = {}
+        self._bus_pids: Dict[str, int] = {}
+
+        # Artwork cache & resilience state (mutated on poll thread; bytes/mime/rev guarded by _art_lock)
+        self._art_track_key: Tuple[str, str, str] = ("", "", "")
+        self._art_source: str = ""
+        self._art_last_failed_source: str = ""
+        self._art_retries: int = 0
+        self._last_ff_art_stamp: Optional[Tuple[str, int, int, int]] = None
+        self._last_ff_art_album_key: Tuple[str, str] = ("", "")
         self._art_bytes: Optional[bytes] = None
         self._art_mime: str = ""
         self._art_rev: int = 0
@@ -239,42 +348,177 @@ class LinuxMediaBackend(MediaBackend):
             self._loop_thread = None
 
     def get_artwork(self) -> Tuple[Optional[bytes], str, int]:
-        with self._lock:
+        with self._art_lock:
             return (self._art_bytes, self._art_mime, self._art_rev if self._art_bytes else 0)
 
+    def _current_art_rev(self) -> int:
+        with self._art_lock:
+            return self._art_rev if self._art_bytes else 0
+
     def _clear_artwork(self) -> None:
-        if self._art_bytes is not None or self._art_key != ("", "", "", ""):
-            self._art_key = ("", "", "", "")
-            self._art_bytes = None
-            self._art_mime = ""
-            self._art_rev += 1
+        with self._art_lock:
+            had_art = self._art_bytes is not None
+            if had_art or self._art_track_key != ("", "", ""):
+                self._art_bytes = None
+                self._art_mime = ""
+                self._art_rev += 1
+        self._art_track_key = ("", "", "")
+        self._art_source = ""
+        self._art_last_failed_source = ""
+        self._art_retries = 0
 
-    def _update_artwork(self, title: str, artist: str, app: str, art_url: str) -> None:
-        key = (title, artist, app, art_url)
-        if key == self._art_key:
-            return
-        self._art_key = key
-        self._art_bytes = None
-        self._art_mime = ""
-        self._art_rev += 1
+    def _update_artwork(
+        self,
+        title: str,
+        artist: str,
+        app: str,
+        art_url: str,
+        album: str = "",
+        firefox_pid: Optional[int] = None,
+        is_firefox: bool = False,
+        firefox_dirs: Optional[List[Path]] = None,
+    ) -> int:
+        """Refresh cached JPEG artwork without wiping valid covers when players drop `mpris:artUrl`."""
+        track_key = (title, artist, app)
+        if track_key != self._art_track_key:
+            self._art_track_key = track_key
+            self._art_source = ""
+            self._art_last_failed_source = ""
+            self._art_retries = 0
+            with self._art_lock:
+                self._art_bytes = None
+                self._art_mime = ""
+                self._art_rev += 1
 
-        if art_url:
-            raw_img = _fetch_artwork_url(art_url)
-            if raw_img:
-                opt_bytes, opt_mime = optimize_artwork_bytes(raw_img)
-                if opt_bytes:
+        candidate_url = _normalize_art_url(art_url)
+        ff_stamp: Optional[Tuple[str, int, int, int]] = None
+
+        # Validate file:// URLs (e.g. a cached signal pointing to a deleted Firefox temp PNG)
+        if candidate_url:
+            parsed = urlparse(candidate_url)
+            if (parsed.scheme or "").lower() == "file":
+                fpath = Path(unquote(parsed.path))
+                stamp = _file_stamp(fpath)
+                if stamp is None:
+                    candidate_url = ""
+                elif "firefox-mpris" in str(fpath):
+                    ff_stamp = stamp
+
+        # Fallback for Firefox on Linux: Firefox writes `<pid>_<seq>.png` to firefox-mpris/
+        # and frequently omits `mpris:artUrl` from subsequent D-Bus Metadata updates.
+        if not candidate_url and (is_firefox or app == "Firefox") and self._current_art_rev() == 0:
+            found = _find_firefox_mpris_artwork(pid=firefox_pid, dirs=firefox_dirs)
+            if found is not None:
+                ff_path, stamp = found
+                same_album = bool(album) and (album, artist) == self._last_ff_art_album_key
+                if self._last_ff_art_stamp is None or stamp != self._last_ff_art_stamp or same_album:
+                    candidate_url = ff_path.as_uri()
+                    ff_stamp = stamp
+
+        # Never wipe already-loaded artwork for the same track when `mpris:artUrl` disappears.
+        if not candidate_url:
+            return self._current_art_rev()
+
+        source_token = f"{candidate_url}|{ff_stamp}" if ff_stamp is not None else candidate_url
+        if source_token == self._art_source and self._current_art_rev() > 0:
+            return self._current_art_rev()
+
+        if source_token != self._art_last_failed_source:
+            self._art_last_failed_source = source_token
+            self._art_retries = 0
+
+        if self._art_retries >= _ARTWORK_MAX_RETRIES:
+            return self._current_art_rev()
+
+        self._art_retries += 1
+        raw_img = _fetch_artwork_url(candidate_url)
+        if raw_img:
+            opt_bytes, opt_mime = optimize_artwork_bytes(raw_img)
+            if opt_bytes:
+                with self._art_lock:
                     self._art_bytes = opt_bytes
                     self._art_mime = opt_mime
                     self._art_rev += 1
+                    rev = self._art_rev
+                self._art_source = source_token
+                self._art_retries = 0
+                if ff_stamp is not None:
+                    self._last_ff_art_stamp = ff_stamp
+                    self._last_ff_art_album_key = (album, artist)
+                logger.debug(
+                    "Cached Linux artwork for '%s' (%d KB raw -> %d KB %s)",
+                    title[:32],
+                    len(raw_img) // 1024,
+                    len(opt_bytes) // 1024,
+                    opt_mime,
+                )
+                return rev
+
+        return self._current_art_rev()
 
     # ------------------------------------------------------------------
     # dbus-next implementation
     # ------------------------------------------------------------------
 
+    def _on_dbus_message(self, msg: Any) -> None:
+        """Capture transient `mpris:artUrl` values from PropertiesChanged signals (runs on D-Bus loop)."""
+        try:
+            if MessageType is None or msg.message_type != MessageType.SIGNAL:
+                return
+            if msg.interface != _DBUS_PROPS_IFACE or msg.member != "PropertiesChanged":
+                return
+            if msg.path != _MPRIS_PATH:
+                return
+            body = msg.body
+            if not body or len(body) < 2 or body[0] != _MPRIS_PLAYER_IFACE:
+                return
+            changed = _unwrap_variant(body[1])
+            if not isinstance(changed, dict):
+                return
+            meta = changed.get("Metadata")
+            if not isinstance(meta, dict):
+                return
+            art_url = _normalize_art_url(str(meta.get("mpris:artUrl", "") or ""))
+            if not art_url:
+                return
+            title = str(meta.get("xesam:title", "") or "").strip()
+            raw_artist = meta.get("xesam:artist", "")
+            if isinstance(raw_artist, list):
+                artist = ", ".join(str(a).strip() for a in raw_artist if str(a).strip())
+            else:
+                artist = str(raw_artist or "").strip()
+            if not (title or artist):
+                return
+            key = (title, artist)
+            self._signal_art_urls.pop(key, None)
+            self._signal_art_urls[key] = art_url
+            while len(self._signal_art_urls) > _SIGNAL_ART_CACHE_LIMIT:
+                oldest = next(iter(self._signal_art_urls))
+                self._signal_art_urls.pop(oldest, None)
+        except Exception as exc:
+            logger.debug("MPRIS signal inspect skipped: %s", exc)
+        return None
+
     async def _ensure_bus(self) -> Any:
         if self._bus is not None and getattr(self._bus, "connected", False):
             return self._bus
-        self._bus = await MessageBus(bus_type=BusType.SESSION).connect()
+        bus = await MessageBus(bus_type=BusType.SESSION).connect()
+        bus.add_message_handler(self._on_dbus_message)
+        try:
+            await bus.call(
+                Message(
+                    destination="org.freedesktop.DBus",
+                    path="/org/freedesktop/DBus",
+                    interface="org.freedesktop.DBus",
+                    member="AddMatch",
+                    signature="s",
+                    body=[_MPRIS_PROPS_MATCH_RULE],
+                )
+            )
+        except Exception as exc:
+            logger.debug("MPRIS AddMatch skipped: %s", exc)
+        self._bus = bus
+        self._bus_pids.clear()
         return self._bus
 
     async def _dbus_call(
@@ -299,6 +543,23 @@ class LinuxMediaBackend(MediaBackend):
         if reply is None or reply.message_type.name == "ERROR":
             return None
         return reply.body
+
+    async def _get_bus_pid(self, bus_name: str) -> Optional[int]:
+        cached = self._bus_pids.get(bus_name)
+        if cached is not None:
+            return cached
+        body = await self._dbus_call(
+            "org.freedesktop.DBus",
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "GetConnectionUnixProcessID",
+            signature="s",
+            body=[bus_name],
+        )
+        if body and isinstance(body[0], int) and body[0] > 0:
+            self._bus_pids[bus_name] = int(body[0])
+            return int(body[0])
+        return None
 
     async def _list_mpris_players(self) -> List[str]:
         body = await self._dbus_call(
@@ -348,14 +609,19 @@ class LinuxMediaBackend(MediaBackend):
 
         return {"bus_name": bus_name, "identity": identity, "props": props}
 
-    async def _poll_dbus_async(self) -> Dict[str, Any]:
+    async def _poll_dbus_async(self) -> Tuple[Dict[str, Any], str, Optional[int], bool]:
         players = await self._list_mpris_players()
         if not players:
             self._active_bus_name = ""
             self._last_track_id = ""
             self._last_can_seek = False
-            self._clear_artwork()
-            return dict(EMPTY_MEDIA)
+            self._bus_pids.clear()
+            return (dict(EMPTY_MEDIA), "", None, False)
+
+        # Prune cached PIDs for exited players
+        active_set = set(players)
+        for stale_name in [k for k in self._bus_pids if k not in active_set]:
+            self._bus_pids.pop(stale_name, None)
 
         inspected: List[Dict[str, Any]] = []
         for bus_name in players:
@@ -370,8 +636,7 @@ class LinuxMediaBackend(MediaBackend):
             self._active_bus_name = ""
             self._last_track_id = ""
             self._last_can_seek = False
-            self._clear_artwork()
-            return dict(EMPTY_MEDIA)
+            return (dict(EMPTY_MEDIA), "", None, False)
 
         # Pick best active player: Playing > previous active (if still paused/playing) > Paused > first
         def _rank(item: Dict[str, Any]) -> Tuple[int, int]:
@@ -408,9 +673,20 @@ class LinuxMediaBackend(MediaBackend):
         else:
             artist = str(raw_artist or "").strip()
         album = str(meta.get("xesam:album", "") or "").strip()
-        art_url = str(meta.get("mpris:artUrl", "") or "").strip()
+        art_url = _normalize_art_url(str(meta.get("mpris:artUrl", "") or ""))
         track_id = str(meta.get("mpris:trackid", "") or "").strip()
         app = _normalize_player_name(chosen["bus_name"], chosen["identity"])
+        is_firefox = app == "Firefox" or "firefox" in chosen["bus_name"].lower()
+
+        # Recover transient `mpris:artUrl` captured via PropertiesChanged signal
+        if not art_url and (title or artist):
+            cached_url = self._signal_art_urls.get((title, artist), "")
+            if cached_url:
+                art_url = cached_url
+
+        player_pid: Optional[int] = None
+        if is_firefox and not art_url and (title or artist):
+            player_pid = await self._get_bus_pid(chosen["bus_name"])
 
         # Timeline
         now_ms = int(time.time() * 1000)
@@ -438,12 +714,7 @@ class LinuxMediaBackend(MediaBackend):
         self._last_dur_sec = dur_s if tl_valid else 0.0
         self._last_can_seek = can_seek and tl_valid
 
-        if title or artist:
-            self._update_artwork(title, artist, app, art_url)
-        else:
-            self._clear_artwork()
-
-        return {
+        snapshot = {
             "st": st,
             "title": title,
             "artist": artist,
@@ -455,8 +726,9 @@ class LinuxMediaBackend(MediaBackend):
             "timeline_valid": tl_valid,
             "can_seek": self._last_can_seek,
             "rate": rate,
-            "art_rev": self._art_rev if self._art_bytes else 0,
+            "art_rev": 0,
         }
+        return (snapshot, art_url, player_pid, is_firefox)
 
     async def _control_dbus_async(self, action: str, arg: float = 0.0) -> bool:
         target = self._active_bus_name
@@ -533,16 +805,27 @@ class LinuxMediaBackend(MediaBackend):
             except ValueError:
                 pass
 
-            if title or artist:
-                self._update_artwork(title.strip(), artist.strip(), app, art_url.strip())
+            clean_title = title.strip()
+            clean_artist = artist.strip()
+            clean_album = album.strip()
+            if clean_title or clean_artist:
+                art_rev = self._update_artwork(
+                    clean_title,
+                    clean_artist,
+                    app,
+                    art_url.strip(),
+                    album=clean_album,
+                    is_firefox=(app == "Firefox"),
+                )
             else:
                 self._clear_artwork()
+                art_rev = 0
 
             return {
                 "st": st,
-                "title": title.strip(),
-                "artist": artist.strip(),
-                "album": album.strip(),
+                "title": clean_title,
+                "artist": clean_artist,
+                "album": clean_album,
                 "app": app,
                 "pos": round(pos_s, 2) if tl_valid else -1.0,
                 "dur": round(dur_s, 2) if tl_valid else -1.0,
@@ -550,7 +833,7 @@ class LinuxMediaBackend(MediaBackend):
                 "timeline_valid": tl_valid,
                 "can_seek": tl_valid,
                 "rate": 1.0,
-                "art_rev": self._art_rev if self._art_bytes else 0,
+                "art_rev": art_rev,
             }
         except Exception as exc:
             logger.debug("playerctl poll skipped: %s", exc)
@@ -573,10 +856,32 @@ class LinuxMediaBackend(MediaBackend):
         with self._lock:
             if self._dbus_available and self._loop is not None:
                 try:
-                    return self._run_coro(self._poll_dbus_async(), timeout=2.0)
+                    snapshot, art_url, player_pid, is_firefox = self._run_coro(
+                        self._poll_dbus_async(), timeout=2.0
+                    )
                 except Exception as exc:
                     logger.debug("MPRIS D-Bus poll skipped: %s", exc)
-                    self._bus = None
+                    if self._bus is not None:
+                        try:
+                            self._bus.disconnect()
+                        except Exception:
+                            pass
+                        self._bus = None
+                else:
+                    if snapshot.get("title") or snapshot.get("artist"):
+                        snapshot["art_rev"] = self._update_artwork(
+                            snapshot["title"],
+                            snapshot["artist"],
+                            snapshot["app"],
+                            art_url,
+                            album=snapshot.get("album", ""),
+                            firefox_pid=player_pid,
+                            is_firefox=is_firefox,
+                        )
+                    else:
+                        self._clear_artwork()
+                        snapshot["art_rev"] = 0
+                    return snapshot
             return self._poll_playerctl()
 
     def _run_control(self, action: str, playerctl_args: List[str], arg: float = 0.0) -> bool:
@@ -587,7 +892,12 @@ class LinuxMediaBackend(MediaBackend):
                         return True
                 except Exception as exc:
                     logger.debug("MPRIS D-Bus %s failed: %s", action, exc)
-                    self._bus = None
+                    if self._bus is not None:
+                        try:
+                            self._bus.disconnect()
+                        except Exception:
+                            pass
+                        self._bus = None
             return self._run_playerctl(playerctl_args)
 
     def play_pause(self) -> bool:
